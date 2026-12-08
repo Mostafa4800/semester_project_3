@@ -38,3 +38,9 @@ class RecordOut(BaseModel):
     street: Optional[str] = None
     postal_code: Optional[str] = None
     city: Optional[str] = None
+
+
+class PageQuery(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    page: int = Field(default=1, ge=1, le=1_000_000)

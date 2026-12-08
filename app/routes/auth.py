@@ -48,8 +48,7 @@ def login() -> Union[str, Response]:
     session.clear()
     session["user_id"] = user.id
     session["role"] = user.role
-    # /admin and /dashboard are added in Step 4.
-    return redirect("/admin" if user.role == ROLE_ADMIN else "/dashboard")
+    return redirect(url_for("pages.admin" if user.role == ROLE_ADMIN else "pages.dashboard"))
 
 
 @bp.route("/register", methods=["GET", "POST"])

@@ -6,6 +6,7 @@ from flask import Flask
 from app.config import Config
 from app.database import UsersSession, init_databases, remove_sessions
 from app.routes.auth import bp as auth_bp
+from app.routes.pages import bp as pages_bp
 from app.services.auth_service import ensure_admin
 
 
@@ -25,5 +26,6 @@ def create_app() -> Flask:
     UsersSession.remove()
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(pages_bp)
 
     return app

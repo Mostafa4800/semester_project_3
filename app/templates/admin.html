@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<header>
+  <h1>All records</h1>
+  <form method="post" action="{{ url_for('auth.logout') }}"><button type="submit">Log out</button></form>
+</header>
+<table>
+  <thead>
+    <tr><th>CPR</th><th>First name</th><th>Last name</th><th>Gender</th><th>Birth date</th><th>Street</th><th>Postal code</th><th>City</th></tr>
+  </thead>
+  <tbody>
+    {% for r in result.records %}
+    <tr><td>{{ r.cpr }}</td><td>{{ r.first_name }}</td><td>{{ r.last_name }}</td><td>{{ r.gender }}</td><td>{{ r.birth_date }}</td><td>{{ r.street }}</td><td>{{ r.postal_code }}</td><td>{{ r.city }}</td></tr>
+    {% else %}
+    <tr><td colspan="8">No records.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<nav class="pager">
+  {% if result.has_prev %}<a href="{{ url_for('pages.admin', page=result.page - 1) }}">Previous</a>{% else %}<span>Previous</span>{% endif %}
+  <span>Page {{ result.page }} of {{ result.total_pages }}</span>
+  {% if result.has_next %}<a href="{{ url_for('pages.admin', page=result.page + 1) }}">Next</a>{% else %}<span>Next</span>{% endif %}
+</nav>
+{% endblock %}

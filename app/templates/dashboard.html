@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<header>
+  <h1>Welcome, {{ user.username }}</h1>
+  <form method="post" action="{{ url_for('auth.logout') }}"><button type="submit">Log out</button></form>
+</header>
+{% if record %}
+<table>
+  <tr><th>CPR</th><td>{{ record.cpr }}</td></tr>
+  <tr><th>First name</th><td>{{ record.first_name }}</td></tr>
+  <tr><th>Last name</th><td>{{ record.last_name }}</td></tr>
+  <tr><th>Gender</th><td>{{ record.gender }}</td></tr>
+  <tr><th>Birth date</th><td>{{ record.birth_date }}</td></tr>
+  <tr><th>Street</th><td>{{ record.street }}</td></tr>
+  <tr><th>Postal code</th><td>{{ record.postal_code }}</td></tr>
+  <tr><th>City</th><td>{{ record.city }}</td></tr>
+</table>
+{% else %}
+<p>No record found.</p>
+{% endif %}
+{% endblock %}
