@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<h1>Register</h1>
+{% if errors %}
+<ul class="error">
+  {% for e in errors %}<li>{{ e }}</li>{% endfor %}
+</ul>
+{% endif %}
+<form method="post" action="{{ url_for('auth.register') }}">
+  <label>Username <input type="text" name="username" value="{{ username or '' }}" required minlength="3" maxlength="64" autocomplete="username"></label>
+  <label>Password <input type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+  <label>Confirm password <input type="password" name="confirm" required minlength="8" maxlength="128" autocomplete="new-password"></label>
+  <button type="submit">Register</button>
+</form>
+<p>Already registered? <a href="{{ url_for('auth.login') }}">Login</a></p>
+{% endblock %}
