@@ -59,3 +59,43 @@ Architecture (planned):
 
 Files changed this step: reasoning.txt (new).
 STOP.
+
+-------------------------------------------------------------------------------
+SESSION / STEP 1 – Design (2026-12-10)
+-------------------------------------------------------------------------------
+Scope: design only, no code. User said "next step" without correcting the
+Step 0 assumptions, so they are treated as accepted.
+
+Layers (KISS): routes (HTTP only) -> services (rules + SQL) -> db.py (connections).
+Routes never write SQL; services never touch request/session.
+
+users.db tables (User in Step 2, rest in Step 4):
+  users(id, cpr UNIQUE, password_hash, role CHECK IN(user,doctor,admin,pharmacist),
+        person_id UNIQUE, created_at)
+  guardian_links(id, guardian_user_id, child_person_id, created_at,
+                 UNIQUE(guardian_user_id, child_person_id))
+  journal_entries(id, person_id, doctor_user_id, kind CHECK IN(note,prescription),
+                  title, body, drug, dosage, created_at, updated_at)
+  doctor_notices(id, person_id, user_id, subject, message, created_at)
+  person_id points to cpr_synthetic.persons.id (cross-db, checked in services).
+
+Auth flow:
+  register: CPR format + password>=10 + confirm -> CPR must exist in persons and
+    be unlinked -> Argon2id hash -> role 'user' -> redirect /login
+  login: rate-limit check -> lookup -> argon2 verify (dummy verify if no user)
+    -> session.clear() -> session['token']=JWT{sub,iat,exp=30min}, csrf token
+  each request: decode JWT (HS256, exp required) -> load user from users.db ->
+    g.user (role from DB) -> decorators decide
+  logout: session.clear() -> /login
+  first start: if no admin, create from ADMIN_CPR/ADMIN_PASSWORD env, linked to
+    a random unlinked person.
+
+Pinned-version risks (kept on purpose, mitigated not upgraded):
+  Werkzeug 2.3.7: debugger RCE (CVE-2024-34069), multipart DoS (CVE-2023-46136)
+    -> debug always off, MAX_CONTENT_LENGTH small, no file uploads.
+  Jinja2 3.1.2: xmlattr injection (CVE-2024-22195/34064), sandbox escapes
+    (CVE-2024-56201/56326) -> no xmlattr filter, no user-supplied templates,
+    autoescape on.
+
+Files changed this step: reasoning.txt (appended).
+STOP.
