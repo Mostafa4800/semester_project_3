@@ -16,14 +16,16 @@ def _load_env_file():
             if not line or line.startswith("#") or "=" not in line:
                 continue
             key, value = line.split("=", 1)
-            os.environ.setdefault(key.strip(), value.strip())
+            if value.strip():
+                os.environ.setdefault(key.strip(), value.strip())
 
 
-def _ensure_secret(name):
+def _ensure_secret(name, value=None):
     """Create a random secret and save it to .env if it is missing."""
     if os.environ.get(name):
         return
-    value = secrets.token_hex(32)
+    if value is None:
+        value = secrets.token_hex(32)
     with open(ENV_FILE, "a", encoding="utf-8") as fh:
         fh.write("{}={}\n".format(name, value))
     os.environ[name] = value
@@ -37,6 +39,7 @@ def _path(name, default):
 _load_env_file()
 _ensure_secret("SECRET_KEY")
 _ensure_secret("JWT_SECRET")
+_ensure_secret("ADMIN_PASSWORD", secrets.token_urlsafe(16))
 
 
 class Config:
@@ -45,8 +48,8 @@ class Config:
     JWT_EXP_MINUTES = int(os.environ.get("JWT_EXP_MINUTES", "30"))
     CPR_DB_PATH = _path("CPR_DB_PATH", "data/cpr_synthetic.db")
     USERS_DB_PATH = _path("USERS_DB_PATH", "data/users.db")
-    ADMIN_CPR = os.environ.get("ADMIN_CPR", "")
-    ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+    ADMIN_CPR = os.environ.get("ADMIN_CPR", "000000-0000")
+    ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
     HOST = os.environ.get("HOST", "0.0.0.0")
     PORT = int(os.environ.get("PORT", "8002"))
     SESSION_COOKIE_HTTPONLY = True

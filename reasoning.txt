@@ -121,3 +121,38 @@ Verification (Python 3.12):
   mode=ro connection fails with "attempt to write a readonly database".
 
 Status: STOP, waiting for Step 3.
+
+---------------------------------------------------------------
+SESSION 4 - Step 3: Authentication (2026-12-10)
+---------------------------------------------------------------
+Created: services/auth_service.py, routes/auth.py, templates/login.html,
+templates/register.html. Changed: app.py (blueprint + first admin),
+config.py (ADMIN_PASSWORD generated if empty, empty .env values ignored),
+db.py (connect helpers made public), .env.example (secrets left empty).
+
+Decisions:
+- Argon2id via argon2-cffi PasswordHasher defaults; verify errors -> False.
+  Unknown CPR still runs one Argon2 verify (dummy hash) for equal timing.
+- Login: session.clear() then session["token"] = JWT {sub, iat, exp},
+  HS256, JWT_SECRET. current_user() decodes the JWT and re-reads the user
+  (and role) from users.db on every request; invalid/expired -> logged out.
+- login_required -> redirect /login; role_required(*roles) -> 403.
+- Register: CPR format DDMMYY-XXXX, password >= 8 chars, confirm must match,
+  CPR unique; role fixed to 'user' server-side; person_id = random persons.id
+  not yet used by any user (secrets.choice). Success -> redirect /login.
+  The registered CPR is only the login name; the shown record is the linked
+  one, exactly as the brief says ("linked to a random unlinked record").
+- First admin: on start, if no admin exists, create ADMIN_CPR (default
+  000000-0000) with ADMIN_PASSWORD from .env (generated if empty), also
+  linked to a random unlinked record.
+- After login the app redirects back to /login with "Logged in." because
+  /dashboard does not exist until Step 4.
+- No CSRF tokens (no extra library allowed) -> listed as suggestion.
+
+Verification (Flask test client, Python 3.12): unauthenticated -> 302 /login;
+register 302 -> /login; duplicate/mismatch -> 400; wrong password -> 401;
+login -> 302; user hitting admin-only view -> 403; logout clears session;
+admin login -> 200 on admin-only view. Hashes stored as $argon2id$...
+cpr_synthetic.db sha256 unchanged. Test users.db deleted afterwards.
+
+Status: STOP, waiting for Step 4.

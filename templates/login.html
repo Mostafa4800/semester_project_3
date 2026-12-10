@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Login</title></head>
+<body>
+  <h1>Login</h1>
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="{{ category }}">{{ message }}</p>
+  {% endfor %}
+  <form method="post" action="{{ url_for('auth.login') }}">
+    <label>CPR <input name="cpr" required pattern="\d{6}-\d{4}" placeholder="DDMMYY-XXXX"></label><br>
+    <label>Password <input name="password" type="password" required></label><br>
+    <button type="submit">Login</button>
+  </form>
+  <p><a href="{{ url_for('auth.register') }}">Register</a></p>
+</body>
+</html>
