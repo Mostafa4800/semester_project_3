@@ -47,3 +47,26 @@ Architecture (planned):
    birthdate, address
 
 Status: STOP after Step 0, waiting for Step 1.
+
+---------------------------------------------------------------
+SESSION 1 (cont.) - Step 0 follow-up (2026-12-10)
+---------------------------------------------------------------
+User decisions:
+- Apache dropped: stack is Flask 2.3.3 only (built-in server).
+- cpr_synthetic.db supplied and committed at data/cpr_synthetic.db
+  (sha256 b5413cf29e31b697675484206e51294190926454c7e7b3a36ee826d5e86cfd2f).
+  Inspected read-only (mode=ro); file not modified.
+
+Actual schema (replaces the earlier assumption):
+  persons(id INTEGER PK AUTOINCREMENT, cpr TEXT UNIQUE 'DDMMYY-XXXX',
+          birth_date TEXT 'YYYY-MM-DD', gender TEXT 'M'|'F',
+          first_name, last_name, street, postal_code, city)  -- 91,250 rows
+  metadata(key TEXT PK, value TEXT) -- 'seeded', 'notice' (synthetic data)
+  Index: idx_persons_birth_date, idx_persons_gender
+
+Consequences:
+- Dashboard fields map 1:1 to persons columns.
+- User.person_id in users.db will reference persons.id (cross-DB, enforced
+  in code, not by FK). CPR format 'DDMMYY-XXXX' incl. hyphen.
+
+Status: STOP, waiting for Step 1.
