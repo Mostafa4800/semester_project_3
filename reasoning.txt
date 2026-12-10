@@ -70,3 +70,26 @@ Consequences:
   in code, not by FK). CPR format 'DDMMYY-XXXX' incl. hyphen.
 
 Status: STOP, waiting for Step 1.
+
+---------------------------------------------------------------
+SESSION 2 - Step 1: Design (2026-12-10)
+---------------------------------------------------------------
+Output: ARCHITECTURE.md (component diagram, auth flow, role matrix).
+No code.
+
+Design decisions:
+- Session = Flask signed cookie holding a JWT (PyJWT, HS256, exp 30 min).
+  This uses both the required Flask session and the required JWT; the
+  JWT only carries the user id, role is re-read from users.db each request.
+- Guardian links: a user adds a ward by CPR; allowed only if the ward is
+  under 18 (from persons.birth_date) = "parents see kids' journal". Either
+  side can remove a link. Ward also visible on /guardian.
+- JournalEntry carries an optional prescription field (no separate
+  Prescription model: Step 4 lists only GuardianLink, JournalEntry,
+  DoctorNotice).
+- Admin "add doctors" = set role of an existing user account to doctor
+  (or pharmacist). Admin "edit" applies to users.db data only.
+- Doctor search = exact CPR match only (no partial/wildcard search).
+- First admin is created at startup from ADMIN_CPR/ADMIN_PASSWORD in .env.
+
+Status: STOP, waiting for Step 2.
