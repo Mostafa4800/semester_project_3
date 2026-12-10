@@ -1,0 +1,61 @@
+REASONING LOG – Medical Journal Web App (university project, synthetic data only)
+===============================================================================
+
+-------------------------------------------------------------------------------
+SESSION / STEP 0 – Project brief (2026-12-10)
+-------------------------------------------------------------------------------
+Scope of this step: restate brief, list assumptions, propose file tree. No code.
+
+Repository state found: empty except README.md and .gitignore.
+cpr_synthetic.db is NOT in the repo yet -> user must place it at data/cpr_synthetic.db.
+
+Contradictions / ambiguities found in the brief and how I plan to resolve them:
+ 1. "Flask 2.3.3 / Apache 2.15.0": no such Apache companion version exists.
+    Assumed: Werkzeug (Flask's server library) pinned to 2.3.7, the minimum
+    Flask 2.3.3 accepts. Served by the Flask/Werkzeug dev server, no Apache.
+ 2. Host: brief says 127.0.0.1:8002, Step 2 says 0.0.0.0:8002.
+    Plan: host from env (APP_HOST), default 127.0.0.1, port 8002.
+ 3. Python 3.12 is the runtime, but Step 6 says "no Python 3.10+ syntax".
+    Plan: avoid match/case and `X | Y` type unions so the code stays plain.
+ 4. Step 6 mentions SQLAlchemy, but it is not in the stack and new libraries are
+    banned. Plan: stdlib sqlite3 + small model classes; no ORM.
+ 5. "Admin edit privileges" vs "do not modify the data". Plan: cpr_synthetic.db
+    is opened read-only (URI mode=ro); admin edits only users.db (accounts/roles).
+ 6. JWT and Flask session both requested. Plan: Flask session cookie stores a
+    signed JWT (HS256, PyJWT) holding only the user id + expiry. Role is always
+    re-read from users.db, never trusted from the client.
+ 7. Registration "linked to a random unlinked record" vs entering a CPR.
+    Plan (to confirm): entered CPR must match an existing, not-yet-linked person
+    row; that row is the link. The first admin is seeded from env and linked to a
+    random unlinked row.
+ 8. Guardian direction. Plan: a user adds/removes children by CPR; a child is a
+    person under 18 (derived from birth_date). "parent"/"kid" are derived from
+    guardian links, not stored roles.
+ 9. "Implement every suggestion" vs "ideas go under suggestions". Plan: list
+    suggestions; implement the security ones that need no new library
+    (hand-rolled CSRF token, security headers, secure cookie flags, generic login
+    errors) inside the step they belong to.
+
+Architecture (planned):
+
+   Browser (Jinja HTML + CSS, no JS framework)
+        |  HTTP 127.0.0.1:8002
+        v
+   +-------------------- Flask app (create_app) --------------------+
+   |  routes/  (blueprints: auth, pages, journal, guardian,          |
+   |            admin, pharmacist)                                   |
+   |      |  login_required / role_required (security.py)            |
+   |      v                                                          |
+   |  services/ (business rules: auth, person, journal, guardian,    |
+   |             admin)                                              |
+   |      |                       |                                  |
+   |      v                       v                                  |
+   |  db.py: users.db (rw)     db.py: cpr_synthetic.db (ro, URI)     |
+   |  users, guardian_links,   persons (read-only mapping)           |
+   |  journal_entries,                                               |
+   |  doctor_notices                                                 |
+   +-----------------------------------------------------------------+
+   security.py: Argon2 hash/verify, JWT encode/decode, CSRF, decorators
+
+Files changed this step: reasoning.txt (new).
+STOP.
