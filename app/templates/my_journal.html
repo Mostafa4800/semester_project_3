@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}My Journal{% endblock %}
+{% block content %}
+<h1>My Journal</h1>
+{% include "_entries.html" %}
+
+<h2>Send a notice to your doctor</h2>
+<form method="post" action="{{ url_for('journal.my_journal') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <p><label>Subject<br><input name="subject" required maxlength="200"></label></p>
+  <p><label>Message<br><textarea name="message" required maxlength="2000" rows="5"></textarea></label></p>
+  <p><button type="submit">Send notice</button></p>
+</form>
+
+<h2>Notices you have sent</h2>
+{% if notices %}
+<ul>
+  {% for n in notices %}<li>{{ n.created_at }} – <strong>{{ n.subject }}</strong>: {{ n.message }}</li>{% endfor %}
+</ul>
+{% else %}
+<p>No notices sent.</p>
+{% endif %}
+{% endblock %}

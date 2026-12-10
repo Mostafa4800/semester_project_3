@@ -1,0 +1,19 @@
+{# Read-only list of journal entries. Needs: entries, doctors #}
+{% if entries %}
+<table>
+  <thead><tr><th>Date</th><th>Type</th><th>Title</th><th>Details</th><th>Doctor</th></tr></thead>
+  <tbody>
+  {% for e in entries %}
+    <tr>
+      <td>{{ e.updated_at }}</td>
+      <td>{{ e.kind }}</td>
+      <td>{{ e.title }}</td>
+      <td>{% if e.kind == 'prescription' %}{{ e.drug }} – {{ e.dosage }}<br>{% endif %}{{ e.body }}</td>
+      <td>{{ doctors.get(e.doctor_user_id, 'Unknown') }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No journal entries yet.</p>
+{% endif %}

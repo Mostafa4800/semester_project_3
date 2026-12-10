@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+{% if person %}
+<table>
+  <tr><th>CPR</th><td>{{ person.cpr }}</td></tr>
+  <tr><th>First name</th><td>{{ person.first_name }}</td></tr>
+  <tr><th>Last name</th><td>{{ person.last_name }}</td></tr>
+  <tr><th>Gender</th><td>{{ person.gender }}</td></tr>
+  <tr><th>Birth date</th><td>{{ person.birth_date }}{% if age is not none %} ({{ age }} years){% endif %}</td></tr>
+  <tr><th>Street</th><td>{{ person.street }}</td></tr>
+  <tr><th>Postal code</th><td>{{ person.postal_code }}</td></tr>
+  <tr><th>City</th><td>{{ person.city }}</td></tr>
+  <tr><th>Role</th><td>{{ g.user.role }}{% if is_parent %}, parent{% endif %}{% if is_kid %}, kid{% endif %}</td></tr>
+</table>
+{% else %}
+<p>Your person record could not be found.</p>
+{% endif %}
+<form method="post" action="{{ url_for('auth.logout') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit">Log out</button>
+</form>
+{% endblock %}

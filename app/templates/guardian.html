@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Guardian{% endblock %}
+{% block content %}
+<h1>Guardian</h1>
+
+<h2>Add a child</h2>
+<p>The child must be under 18{% if same_address %} and live at your address{% endif %}.</p>
+<form method="post" action="{{ url_for('guardian.guardian') }}" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="add">
+  <label>Child's CPR <input name="cpr" required pattern="[0-9]{6}-[0-9]{4}"
+        placeholder="DDMMYY-NNNN" maxlength="11"></label>
+  <button type="submit">Add</button>
+</form>
+
+<h2>Children you are guardian for</h2>
+{% if children %}
+<table>
+  <thead><tr><th>Name</th><th>CPR</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for link, child, active in children %}
+    <tr>
+      <td>{{ child.first_name }} {{ child.last_name }}</td>
+      <td>{{ child.cpr }}</td>
+      <td>{{ 'Active' if active else 'Ended (child is 18 or older)' }}</td>
+      <td>
+        <form method="post" action="{{ url_for('guardian.guardian') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="remove">
+          <input type="hidden" name="link_id" value="{{ link.id }}">
+          <button type="submit">Remove</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>None yet.</p>
+{% endif %}
+
+<h2>Your guardians</h2>
+{% if my_guardians %}
+<ul>{% for p in my_guardians %}<li>{{ p.first_name }} {{ p.last_name }}</li>{% endfor %}</ul>
+{% else %}
+<p>Nobody is registered as your guardian.</p>
+{% endif %}
+{% endblock %}

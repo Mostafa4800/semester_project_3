@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Journal{% endblock %}
+{% block content %}
+<h1>Journal</h1>
+
+{% if mode == 'doctor' %}
+  <h2>Find patient</h2>
+  <form method="post" action="{{ url_for('journal.journal') }}" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="open">
+    <label>Patient CPR (exact match) <input name="cpr" required pattern="[0-9]{6}-[0-9]{4}"
+          placeholder="DDMMYY-NNNN" maxlength="11"></label>
+    <button type="submit">Open journal</button>
+  </form>
+{% else %}
+  <h2>Your children</h2>
+  {% if children %}
+  <ul>
+    {% for link, child in children %}
+    <li>{{ child.first_name }} {{ child.last_name }}
+      <form method="post" action="{{ url_for('journal.journal') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="open">
+        <input type="hidden" name="person_id" value="{{ child.id }}">
+        <button type="submit">View journal</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>You are not guardian for any child. <a href="{{ url_for('guardian.guardian') }}">Add a child</a>.</p>
+  {% endif %}
+{% endif %}
+
+{% if patient %}
+  <h2>{{ patient.first_name }} {{ patient.last_name }} ({{ patient.cpr }})</h2>
+  <p>Born {{ patient.birth_date }}, {{ patient.gender }}, {{ patient.street }}, {{ patient.postal_code }} {{ patient.city }}</p>
+  <form method="post" action="{{ url_for('journal.journal') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="close">
+    <button type="submit">Close journal</button>
+  </form>
+
+  {% if mode == 'doctor' %}
+    {% if entries %}
+    <table>
+      <thead><tr><th>Date</th><th>Type</th><th>Title</th><th>Details</th><th>Doctor</th><th></th></tr></thead>
+      <tbody>
+      {% for e in entries %}
+        <tr>
+          <td>{{ e.updated_at }}</td><td>{{ e.kind }}</td><td>{{ e.title }}</td>
+          <td>{% if e.kind == 'prescription' %}{{ e.drug }} – {{ e.dosage }}<br>{% endif %}{{ e.body }}</td>
+          <td>{{ doctors.get(e.doctor_user_id, 'Unknown') }}</td>
+          <td><a href="{{ url_for('journal.journal', edit=e.id) }}">Edit</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>No journal entries yet.</p>
+    {% endif %}
+
+    <h3>{% if editing %}Edit entry{% else %}New entry{% endif %}</h3>
+    <form method="post" action="{{ url_for('journal.journal') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="{{ 'update' if editing else 'add' }}">
+      {% if editing %}<input type="hidden" name="entry_id" value="{{ editing.id }}">{% endif %}
+      <p><label>Type
+        <select name="kind">
+          <option value="note" {% if editing and editing.kind == 'note' %}selected{% endif %}>Note</option>
+          <option value="prescription" {% if editing and editing.kind == 'prescription' %}selected{% endif %}>Prescription</option>
+        </select></label></p>
+      <p><label>Title<br><input name="title" required maxlength="200" value="{{ editing.title if editing else '' }}"></label></p>
+      <p><label>Text<br><textarea name="body" maxlength="5000" rows="5">{{ editing.body if editing else '' }}</textarea></label></p>
+      <p><label>Drug (prescriptions)<br><input name="drug" maxlength="200" value="{{ editing.drug or '' if editing else '' }}"></label></p>
+      <p><label>Dosage (prescriptions)<br><input name="dosage" maxlength="200" value="{{ editing.dosage or '' if editing else '' }}"></label></p>
+      <p><button type="submit">Save</button>
+        {% if editing %}<a href="{{ url_for('journal.journal') }}">Cancel</a>{% endif %}</p>
+    </form>
+
+    <h3>Notices from this patient</h3>
+    {% if notices %}
+    <ul>{% for n in notices %}<li>{{ n.created_at }} – <strong>{{ n.subject }}</strong>: {{ n.message }}</li>{% endfor %}</ul>
+    {% else %}<p>No notices.</p>{% endif %}
+  {% else %}
+    {% include "_entries.html" %}
+  {% endif %}
+{% endif %}
+
+{% if mode == 'doctor' %}
+  <h2>Latest notices from patients</h2>
+  {% if inbox %}
+  <table>
+    <thead><tr><th>Date</th><th>Patient</th><th>Subject</th><th></th></tr></thead>
+    <tbody>
+    {% for n, p in inbox %}
+      <tr>
+        <td>{{ n.created_at }}</td>
+        <td>{% if p %}{{ p.first_name }} {{ p.last_name }} ({{ p.cpr }}){% else %}Unknown{% endif %}</td>
+        <td>{{ n.subject }}</td>
+        <td>{% if p %}
+          <form method="post" action="{{ url_for('journal.journal') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="open">
+            <input type="hidden" name="cpr" value="{{ p.cpr }}">
+            <button type="submit">Open</button>
+          </form>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>No notices.</p>{% endif %}
+{% endif %}
+{% endblock %}

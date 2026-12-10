@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Drug store{% endblock %}
+{% block content %}
+<h1>Drug store – prescriptions</h1>
+<p>Read-only.</p>
+{% if prescriptions %}
+<table>
+  <thead><tr><th>Date</th><th>Patient</th><th>CPR</th><th>Drug</th><th>Dosage</th><th>Notes</th><th>Doctor</th></tr></thead>
+  <tbody>
+  {% for e, p, doctor in prescriptions %}
+    <tr>
+      <td>{{ e.updated_at }}</td>
+      <td>{{ p.first_name ~ ' ' ~ p.last_name if p else 'Unknown' }}</td>
+      <td>{{ p.cpr if p else '' }}</td>
+      <td>{{ e.drug }}</td><td>{{ e.dosage }}</td><td>{{ e.title }}{% if e.body %}: {{ e.body }}{% endif %}</td>
+      <td>{{ doctor }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No prescriptions.</p>
+{% endif %}
+{% endblock %}

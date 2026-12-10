@@ -180,3 +180,50 @@ app/services/auth_service.py, app/services/person_service.py,
 app/templates/base.html, app/templates/login.html, app/templates/register.html,
 reasoning.txt.
 STOP.
+
+-------------------------------------------------------------------------------
+SESSION / STEP 4 – Pages (2026-12-10)
+-------------------------------------------------------------------------------
+Built: models GuardianLink, JournalEntry, DoctorNotice (users.db only);
+services guardian/journal/admin + person_service age helpers; routes
+pages (/ , /dashboard, /robots.txt), journal (/my-journal, /journal),
+guardian, admin, pharmacist; templates for each + nav bar in base.html and a
+shared _entries.html partial. Login now redirects to /dashboard.
+
+Decisions:
+- Derived roles: kid = person under 18 (birth_date parsed as ISO or DD-MM-YYYY,
+  else from the CPR century digit); parent = user with an active link. Not
+  stored anywhere. A link stops working when the child turns 18.
+- Guardian links (role user only): child must be under 18, not yourself, max 2
+  guardians per child, and by default live at your address (same street +
+  postal code) - the only household signal in the read-only data, so a stranger
+  cannot claim a child's medical journal. GUARDIAN_REQUIRE_SAME_ADDRESS=0 turns
+  that off. Same generic error for every refusal (no CPR probing). You can only
+  remove your own links. The child sees who their guardians are.
+- No ids/CPRs in URLs for records: the opened patient is kept in the signed
+  session (journal_person_id), set by a POST. Guardian access re-checked on
+  every request.
+- Doctor: exact-CPR search only, cannot open own journal, add/edit notes and
+  prescriptions (prescription needs drug + dosage); an edit only matches an
+  entry of the opened patient. Inbox of latest patient notices.
+- Guardian view of a child: journal entries read-only; the child's notices to
+  the doctor stay private.
+- Pharmacist: all prescriptions with patient + doctor, no forms, GET only.
+- Admin: all persons (paginated 50/page, read-only) with their account; can
+  change the role of any account except their own (this is "add doctors").
+- Text length limits on every field; Jinja autoescape (tested with <script>).
+
+Verification (throwaway db with 9 made-up rows in scratchpad):
+all routes respond as expected; wrong roles get 403; dashboard shows only
+own record and ignores URL ids; guardian rules (adult, other address, 3rd
+guardian, duplicate) refused; guardian sees child journal but not notices;
+removing link ends access; cannot remove someone else's link; doctor
+add/edit works, cross-patient edit refused; pharmacist read-only; admin role
+change, self-demotion and unknown role refused; cpr db checksum unchanged.
+
+Files changed: .env.example, app/__init__.py, app/config.py, app/models.py,
+app/routes/{auth,pages,journal,guardian,admin,pharmacist}.py,
+app/services/{person,guardian,journal,admin}_service.py,
+app/templates/{base,login,_entries,dashboard,my_journal,journal,guardian,
+admin,pharmacist}.html, reasoning.txt.
+STOP.

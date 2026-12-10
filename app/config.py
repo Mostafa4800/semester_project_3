@@ -64,6 +64,11 @@ class Config:
         # Login throttling: max failed attempts per (CPR, IP) inside the window
         self.LOGIN_MAX_ATTEMPTS = 5
         self.LOGIN_WINDOW_SECONDS = 15 * 60
+        # Guardian links: child must live at the guardian's address (same street
+        # + postal code) - the only household signal in the read-only data.
+        self.GUARDIAN_REQUIRE_SAME_ADDRESS = _flag("GUARDIAN_REQUIRE_SAME_ADDRESS", "1")
+        self.GUARDIAN_MAX_PER_CHILD = 2
+        self.ADMIN_PAGE_SIZE = 50
         self.DEBUG = False  # Werkzeug 2.3.7 debugger has a known RCE; never on
 
 

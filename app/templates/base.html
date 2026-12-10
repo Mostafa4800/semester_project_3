@@ -6,6 +6,32 @@
   <title>{% block title %}Medical Journal{% endblock %}</title>
 </head>
 <body>
+  {% if g.user %}
+  <nav>
+    <ul>
+      <li><a href="{{ url_for('pages.dashboard') }}">Dashboard</a></li>
+      <li><a href="{{ url_for('journal.my_journal') }}">My Journal</a></li>
+      {% if g.user.role in ('doctor', 'user') %}
+      <li><a href="{{ url_for('journal.journal') }}">Journal</a></li>
+      {% endif %}
+      {% if g.user.role == 'user' %}
+      <li><a href="{{ url_for('guardian.guardian') }}">Guardian</a></li>
+      {% endif %}
+      {% if g.user.role == 'admin' %}
+      <li><a href="{{ url_for('admin.admin') }}">Admin</a></li>
+      {% endif %}
+      {% if g.user.role == 'pharmacist' %}
+      <li><a href="{{ url_for('pharmacist.pharmacist') }}">Drug store</a></li>
+      {% endif %}
+      <li>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit">Log out</button>
+        </form>
+      </li>
+    </ul>
+  </nav>
+  {% endif %}
   <main>
     {% with messages = get_flashed_messages() %}
       {% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}

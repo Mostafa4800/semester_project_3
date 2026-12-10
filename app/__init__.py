@@ -30,8 +30,9 @@ def create_app():
     app.after_request(security.set_security_headers)
     app.jinja_env.globals["csrf_token"] = security.csrf_token
 
-    from .routes import auth
-    app.register_blueprint(auth.bp)
+    from .routes import admin, auth, guardian, journal, pages, pharmacist
+    for module in (auth, pages, journal, guardian, admin, pharmacist):
+        app.register_blueprint(module.bp)
 
     from .services.auth_service import ensure_admin
     with app.app_context():

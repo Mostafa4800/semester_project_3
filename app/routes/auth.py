@@ -30,10 +30,11 @@ def login():
             request.remote_addr, cfg["LOGIN_MAX_ATTEMPTS"], cfg["LOGIN_WINDOW_SECONDS"])
         if user is not None:
             start_session(user)
-            # Step 4 redirects to /dashboard; until then the login page shows status.
-            return redirect(url_for("auth.login"))
+            return redirect(url_for("pages.dashboard"))
         flash(error)
-    return render_template("login.html", user=g.user)
+    elif g.user is not None:
+        return redirect(url_for("pages.dashboard"))
+    return render_template("login.html")
 
 
 @bp.route("/logout", methods=["POST"])
