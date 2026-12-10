@@ -132,3 +132,51 @@ schema with 2 made-up rows in the scratchpad, NOT part of the project):
 Files changed: requirements.txt, .env.example, run.py, app/__init__.py,
 app/config.py, app/db.py, app/models.py, reasoning.txt.
 STOP.
+
+-------------------------------------------------------------------------------
+SESSION / STEP 3 – Authentication (2026-12-10)
+-------------------------------------------------------------------------------
+Built: app/security.py, app/services/{__init__,auth_service,person_service}.py,
+app/routes/{__init__,auth}.py, templates base/login/register.html; factory now
+registers hooks, the auth blueprint and creates the first admin. Config gained
+PERMANENT_SESSION_LIFETIME (= JWT lifetime) and login throttle settings.
+
+Decisions:
+- Argon2id via argon2-cffi PasswordHasher defaults (m=64 MiB, t=3, p=4).
+  Hashes upgraded on login if parameters change. Unknown CPR still runs a
+  verify against a dummy hash (same timing, no user enumeration).
+- Session: Flask signed cookie holds only a JWT (sub, iat, exp, jti; HS256).
+  Decoding allows only HS256 and requires sub/iat/exp, so "alg: none" and
+  forged tokens are rejected. g.user is reloaded from users.db every request:
+  role never comes from the client. session.clear() on login (no fixation)
+  and on logout.
+- Registration: CPR must exist in persons and have no account (Step 0
+  assumption, accepted). Same generic error for "unknown" and "taken".
+  Password 10-128 chars, must match confirm.
+- First admin: from ADMIN_CPR/ADMIN_PASSWORD, linked to a random unlinked
+  person (secrets.choice). Refused for a missing/weak/example password or a
+  used CPR; message printed at startup. Runs only when no admin exists.
+- CSRF: per-session token, hidden field in every form, checked with
+  hmac.compare_digest on every POST (400 if wrong).
+- Logout is POST-only (GET gives 405) so other sites cannot log users out.
+- Throttle: 5 failed logins per (CPR, IP) per 15 min, in memory.
+- Security headers on every response (CSP self, DENY framing, nosniff,
+  no-referrer, no-store).
+- No /dashboard yet: after login the login page shows "Logged in as ..." and
+  a log out button; Step 4 changes the redirect.
+
+Verification (throwaway db in scratchpad, test-only routes defined in the
+test script, not in the app): missing CSRF 400; bad CPR, short password,
+unknown CPR and duplicate rejected; register 302 -> /login; stored hash is
+$argon2id$; protected route anon -> 302; user on admin-only route 403;
+changing the role in the DB changes access at once; forged JWT and alg none
+-> logged out; logout clears session; 6th failed login blocked, even with the
+right password; admin created once, then "Admin exists"; cpr db checksum
+unchanged.
+
+Files changed: app/__init__.py, app/config.py, app/security.py,
+app/routes/__init__.py, app/routes/auth.py, app/services/__init__.py,
+app/services/auth_service.py, app/services/person_service.py,
+app/templates/base.html, app/templates/login.html, app/templates/register.html,
+reasoning.txt.
+STOP.

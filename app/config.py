@@ -3,6 +3,7 @@
 No python-dotenv: the brief forbids extra libraries, so .env is parsed here.
 """
 import os
+from datetime import timedelta
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -58,6 +59,11 @@ class Config:
         self.SESSION_COOKIE_SAMESITE = "Lax"
         self.SESSION_COOKIE_SECURE = _flag("SESSION_COOKIE_SECURE")
         self.MAX_CONTENT_LENGTH = 64 * 1024  # small forms only, no uploads
+        # Session cookie lives as long as the JWT inside it
+        self.PERMANENT_SESSION_LIFETIME = timedelta(minutes=self.JWT_EXPIRES_MINUTES)
+        # Login throttling: max failed attempts per (CPR, IP) inside the window
+        self.LOGIN_MAX_ATTEMPTS = 5
+        self.LOGIN_WINDOW_SECONDS = 15 * 60
         self.DEBUG = False  # Werkzeug 2.3.7 debugger has a known RCE; never on
 
 

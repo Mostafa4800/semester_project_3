@@ -1,4 +1,4 @@
-"""App factory. Step 2: no routes yet."""
+"""App factory."""
 import sqlite3
 
 from flask import Flask
@@ -23,4 +23,18 @@ def create_app():
         app.config["JWT_SECRET"] = get_or_create_secret(users_db, "jwt_secret")
 
     app.teardown_appcontext(close_dbs)
+
+    from . import security
+    app.before_request(security.check_csrf)
+    app.before_request(security.load_current_user)
+    app.after_request(security.set_security_headers)
+    app.jinja_env.globals["csrf_token"] = security.csrf_token
+
+    from .routes import auth
+    app.register_blueprint(auth.bp)
+
+    from .services.auth_service import ensure_admin
+    with app.app_context():
+        print(ensure_admin(app.config["ADMIN_CPR"], app.config["ADMIN_PASSWORD"]))
+
     return app
