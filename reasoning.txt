@@ -99,3 +99,36 @@ Pinned-version risks (kept on purpose, mitigated not upgraded):
 
 Files changed this step: reasoning.txt (appended).
 STOP.
+
+-------------------------------------------------------------------------------
+SESSION / STEP 2 – Foundation (2026-12-10)
+-------------------------------------------------------------------------------
+Built: requirements.txt, .env.example, app/config.py, app/db.py, app/models.py,
+app/__init__.py (create_app), run.py. No routes, auth, templates or data.
+
+Decisions:
+- No python-dotenv (not in the stack): config.py parses .env itself and never
+  overrides real environment variables.
+- "Create secret for us": StoredSecret table in users.db. If FLASK_SECRET_KEY or
+  JWT_SECRET is empty, a 64-byte token_urlsafe secret is generated once and
+  stored, so it survives restarts. A value from the environment wins.
+- cpr_synthetic.db: opened with file:...?mode=ro (uri=True) plus
+  PRAGMA query_only=ON. Startup fails with a clear message if the file is
+  missing (the app never creates it). No CREATE statement for persons exists.
+- users.db: created with chmod 600 (holds hashes and secrets).
+- Host: APP_HOST, default 127.0.0.1 (brief). Step 2 text says 0.0.0.0; set
+  APP_HOST=0.0.0.0 in .env if wanted.
+- No Python 3.10+ only syntax (no match, no X | Y), typing.Optional instead.
+
+Verification (Python 3.12 venv, pinned packages; throwaway copy of the brief's
+schema with 2 made-up rows in the scratchpad, NOT part of the project):
+- Prints "SQLite version: 3.45.1", serves on 127.0.0.1:8002, GET / -> 404
+  (no routes yet, as intended), debug off.
+- users.db created with tables users, stored_secrets; both secrets generated.
+- Write to cpr db -> "attempt to write a readonly database".
+- sha256 of the cpr db identical before and after.
+- Missing cpr db -> FileNotFoundError with a clear message.
+
+Files changed: requirements.txt, .env.example, run.py, app/__init__.py,
+app/config.py, app/db.py, app/models.py, reasoning.txt.
+STOP.
