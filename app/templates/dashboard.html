@@ -1,24 +1,57 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<h1>Dashboard</h1>
-{% if person %}
-<table>
-  <tr><th>CPR</th><td>{{ person.cpr }}</td></tr>
-  <tr><th>First name</th><td>{{ person.first_name }}</td></tr>
-  <tr><th>Last name</th><td>{{ person.last_name }}</td></tr>
-  <tr><th>Gender</th><td>{{ person.gender }}</td></tr>
-  <tr><th>Birth date</th><td>{{ person.birth_date }}{% if age is not none %} ({{ age }} years){% endif %}</td></tr>
-  <tr><th>Street</th><td>{{ person.street }}</td></tr>
-  <tr><th>Postal code</th><td>{{ person.postal_code }}</td></tr>
-  <tr><th>City</th><td>{{ person.city }}</td></tr>
-  <tr><th>Role</th><td>{{ g.user.role }}{% if is_parent %}, parent{% endif %}{% if is_kid %}, kid{% endif %}</td></tr>
-</table>
-{% else %}
-<p>Your person record could not be found.</p>
-{% endif %}
-<form method="post" action="{{ url_for('auth.logout') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <button type="submit">Log out</button>
-</form>
+<div class="page-head">
+  <h1>Welcome{% if person %}, {{ person.first_name }}{% endif %}</h1>
+  <p>Your personal record.</p>
+</div>
+<div class="grid">
+  <section class="card">
+    <div class="card-head">
+      <h2>Personal information</h2>
+      <span>
+        <span class="badge badge-role">{{ g.user.role|capitalize }}</span>
+        {% if is_parent %}<span class="badge badge-role">Parent</span>{% endif %}
+        {% if is_kid %}<span class="badge badge-role">Kid</span>{% endif %}
+      </span>
+    </div>
+    {% if person %}
+    <table class="record">
+      <tr><th>CPR</th><td>{{ person.cpr }}</td></tr>
+      <tr><th>First name</th><td>{{ person.first_name }}</td></tr>
+      <tr><th>Last name</th><td>{{ person.last_name }}</td></tr>
+      <tr><th>Gender</th><td>{{ 'Male' if person.gender == 'M' else 'Female' }}</td></tr>
+      <tr><th>Birth date</th><td>{{ person.birth_date }}{% if age is not none %} <span class="muted">({{ age }} years)</span>{% endif %}</td></tr>
+      <tr><th>Street</th><td>{{ person.street }}</td></tr>
+      <tr><th>Postal code</th><td>{{ person.postal_code }}</td></tr>
+      <tr><th>City</th><td>{{ person.city }}</td></tr>
+    </table>
+    {% else %}
+    <div class="empty">Your person record could not be found.</div>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>Quick links</h2>
+    <ul class="list">
+      <li><span>See your journal and prescriptions</span><a class="btn btn-small btn-secondary" href="{{ url_for('journal.my_journal') }}">My Journal</a></li>
+      {% if g.user.role == 'doctor' %}
+      <li><span>Find a patient by CPR</span><a class="btn btn-small btn-secondary" href="{{ url_for('journal.journal') }}">Journal</a></li>
+      {% endif %}
+      {% if g.user.role == 'user' %}
+      <li><span>Your children's journals</span><a class="btn btn-small btn-secondary" href="{{ url_for('journal.journal') }}">Journal</a></li>
+      <li><span>Add or remove children</span><a class="btn btn-small btn-secondary" href="{{ url_for('guardian.guardian') }}">Guardian</a></li>
+      {% endif %}
+      {% if g.user.role == 'admin' %}
+      <li><span>Records and roles</span><a class="btn btn-small btn-secondary" href="{{ url_for('admin.admin') }}">Admin</a></li>
+      {% endif %}
+      {% if g.user.role == 'pharmacist' %}
+      <li><span>All prescriptions</span><a class="btn btn-small btn-secondary" href="{{ url_for('pharmacist.pharmacist') }}">Drug store</a></li>
+      {% endif %}
+    </ul>
+    <form method="post" action="{{ url_for('auth.logout') }}" class="actions">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-danger">Log out</button>
+    </form>
+  </section>
+</div>
 {% endblock %}

@@ -1,114 +1,172 @@
 {% extends "base.html" %}
 {% block title %}Journal{% endblock %}
 {% block content %}
-<h1>Journal</h1>
+<div class="page-head">
+  <h1>Journal</h1>
+  <p>{% if mode == 'doctor' %}Find a patient by exact CPR to read and edit their journal.{% else %}Read the journals of the children you are guardian for.{% endif %}</p>
+</div>
 
 {% if mode == 'doctor' %}
+<section class="card">
   <h2>Find patient</h2>
-  <form method="post" action="{{ url_for('journal.journal') }}" autocomplete="off">
+  <form method="post" action="{{ url_for('journal.journal') }}" autocomplete="off" class="inline">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="action" value="open">
-    <label>Patient CPR (exact match) <input name="cpr" required pattern="[0-9]{6}-[0-9]{4}"
-          placeholder="DDMMYY-NNNN" maxlength="11"></label>
-    <button type="submit">Open journal</button>
+    <div class="field">
+      <label for="cpr">Patient CPR <span class="hint">– exact match</span></label>
+      <input id="cpr" name="cpr" required pattern="[0-9]{6}-[0-9]{4}"
+             placeholder="DDMMYY-NNNN" maxlength="11" inputmode="numeric">
+    </div>
+    <button type="submit" class="btn">Open journal</button>
   </form>
-{% else %}
+</section>
+{% elif not patient %}
+<section class="card">
   <h2>Your children</h2>
   {% if children %}
-  <ul>
+  <ul class="list">
     {% for link, child in children %}
-    <li>{{ child.first_name }} {{ child.last_name }}
+    <li><span><strong>{{ child.first_name }} {{ child.last_name }}</strong> <span class="meta">born {{ child.birth_date }}</span></span>
       <form method="post" action="{{ url_for('journal.journal') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="open">
         <input type="hidden" name="person_id" value="{{ child.id }}">
-        <button type="submit">View journal</button>
+        <button type="submit" class="btn btn-small">View journal</button>
       </form>
     </li>
     {% endfor %}
   </ul>
   {% else %}
-  <p>You are not guardian for any child. <a href="{{ url_for('guardian.guardian') }}">Add a child</a>.</p>
+  <div class="empty">You are not guardian for any child. <a href="{{ url_for('guardian.guardian') }}">Add a child</a>.</div>
   {% endif %}
+</section>
 {% endif %}
 
 {% if patient %}
-  <h2>{{ patient.first_name }} {{ patient.last_name }} ({{ patient.cpr }})</h2>
-  <p>Born {{ patient.birth_date }}, {{ patient.gender }}, {{ patient.street }}, {{ patient.postal_code }} {{ patient.city }}</p>
-  <form method="post" action="{{ url_for('journal.journal') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="action" value="close">
-    <button type="submit">Close journal</button>
-  </form>
+<section class="card patient">
+  <div class="card-head">
+    <div>
+      <h2>{{ patient.first_name }} {{ patient.last_name }}</h2>
+      <span class="muted">CPR {{ patient.cpr }} · born {{ patient.birth_date }} · {{ 'Male' if patient.gender == 'M' else 'Female' }} · {{ patient.street }}, {{ patient.postal_code }} {{ patient.city }}</span>
+    </div>
+    <form method="post" action="{{ url_for('journal.journal') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="close">
+      <button type="submit" class="btn btn-secondary btn-small">Close journal</button>
+    </form>
+  </div>
+</section>
 
   {% if mode == 'doctor' %}
-    {% if entries %}
-    <table>
-      <thead><tr><th>Date</th><th>Type</th><th>Title</th><th>Details</th><th>Doctor</th><th></th></tr></thead>
-      <tbody>
-      {% for e in entries %}
-        <tr>
-          <td>{{ e.updated_at }}</td><td>{{ e.kind }}</td><td>{{ e.title }}</td>
-          <td>{% if e.kind == 'prescription' %}{{ e.drug }} – {{ e.dosage }}<br>{% endif %}{{ e.body }}</td>
-          <td>{{ doctors.get(e.doctor_user_id, 'Unknown') }}</td>
-          <td><a href="{{ url_for('journal.journal', edit=e.id) }}">Edit</a></td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <p>No journal entries yet.</p>
-    {% endif %}
+<section class="card">
+  <h2>Journal entries</h2>
+  {% if entries %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Updated</th><th>Type</th><th>Title</th><th>Details</th><th>Doctor</th><th></th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+      <tr>
+        <td class="nowrap">{{ e.updated_at[:16] }}</td>
+        <td><span class="badge badge-{{ e.kind }}">{{ e.kind|capitalize }}</span></td>
+        <td><strong>{{ e.title }}</strong></td>
+        <td class="details">{% if e.kind == 'prescription' %}<strong>{{ e.drug }}</strong> – {{ e.dosage }}
+{% endif %}{{ e.body }}</td>
+        <td>{{ doctors.get(e.doctor_user_id, 'Unknown') }}</td>
+        <td><a class="btn btn-small btn-secondary" href="{{ url_for('journal.journal', edit=e.id) }}">Edit</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty">No journal entries yet.</div>
+  {% endif %}
+</section>
 
-    <h3>{% if editing %}Edit entry{% else %}New entry{% endif %}</h3>
+<div class="grid">
+  <section class="card">
+    <h2>{% if editing %}Edit entry{% else %}New entry{% endif %}</h2>
     <form method="post" action="{{ url_for('journal.journal') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="action" value="{{ 'update' if editing else 'add' }}">
       {% if editing %}<input type="hidden" name="entry_id" value="{{ editing.id }}">{% endif %}
-      <p><label>Type
-        <select name="kind">
-          <option value="note" {% if editing and editing.kind == 'note' %}selected{% endif %}>Note</option>
-          <option value="prescription" {% if editing and editing.kind == 'prescription' %}selected{% endif %}>Prescription</option>
-        </select></label></p>
-      <p><label>Title<br><input name="title" required maxlength="200" value="{{ editing.title if editing else '' }}"></label></p>
-      <p><label>Text<br><textarea name="body" maxlength="5000" rows="5">{{ editing.body if editing else '' }}</textarea></label></p>
-      <p><label>Drug (prescriptions)<br><input name="drug" maxlength="200" value="{{ editing.drug or '' if editing else '' }}"></label></p>
-      <p><label>Dosage (prescriptions)<br><input name="dosage" maxlength="200" value="{{ editing.dosage or '' if editing else '' }}"></label></p>
-      <p><button type="submit">Save</button>
-        {% if editing %}<a href="{{ url_for('journal.journal') }}">Cancel</a>{% endif %}</p>
+      <div class="row">
+        <div class="field">
+          <label for="kind">Type</label>
+          <select id="kind" name="kind">
+            <option value="note" {% if editing and editing.kind == 'note' %}selected{% endif %}>Note</option>
+            <option value="prescription" {% if editing and editing.kind == 'prescription' %}selected{% endif %}>Prescription</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="title">Title</label>
+          <input id="title" name="title" required maxlength="200" value="{{ editing.title if editing else '' }}">
+        </div>
+      </div>
+      <div class="field">
+        <label for="body">Text</label>
+        <textarea id="body" name="body" maxlength="5000" rows="5">{{ editing.body if editing else '' }}</textarea>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label for="drug">Drug <span class="hint">– prescriptions only</span></label>
+          <input id="drug" name="drug" maxlength="200" value="{{ editing.drug or '' if editing else '' }}">
+        </div>
+        <div class="field">
+          <label for="dosage">Dosage <span class="hint">– prescriptions only</span></label>
+          <input id="dosage" name="dosage" maxlength="200" value="{{ editing.dosage or '' if editing else '' }}">
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn">{{ 'Save changes' if editing else 'Add entry' }}</button>
+        {% if editing %}<a class="btn btn-secondary" href="{{ url_for('journal.journal') }}">Cancel</a>{% endif %}
+      </div>
     </form>
-
-    <h3>Notices from this patient</h3>
+  </section>
+  <section class="card">
+    <h2>Notices from this patient</h2>
     {% if notices %}
-    <ul>{% for n in notices %}<li>{{ n.created_at }} – <strong>{{ n.subject }}</strong>: {{ n.message }}</li>{% endfor %}</ul>
-    {% else %}<p>No notices.</p>{% endif %}
+    <ul class="list">{% for n in notices %}
+      <li><div><strong>{{ n.subject }}</strong><div class="details">{{ n.message }}</div></div>
+        <span class="meta nowrap">{{ n.created_at[:16] }}</span></li>{% endfor %}</ul>
+    {% else %}<div class="empty">No notices.</div>{% endif %}
+  </section>
+</div>
   {% else %}
-    {% include "_entries.html" %}
+<section class="card">
+  <h2>Journal entries</h2>
+  {% include "_entries.html" %}
+</section>
   {% endif %}
 {% endif %}
 
 {% if mode == 'doctor' %}
+<section class="card">
   <h2>Latest notices from patients</h2>
   {% if inbox %}
+  <div class="table-wrap">
   <table>
-    <thead><tr><th>Date</th><th>Patient</th><th>Subject</th><th></th></tr></thead>
+    <thead><tr><th>Received</th><th>Patient</th><th>Subject</th><th></th></tr></thead>
     <tbody>
     {% for n, p in inbox %}
       <tr>
-        <td>{{ n.created_at }}</td>
-        <td>{% if p %}{{ p.first_name }} {{ p.last_name }} ({{ p.cpr }}){% else %}Unknown{% endif %}</td>
+        <td class="nowrap">{{ n.created_at[:16] }}</td>
+        <td>{% if p %}{{ p.first_name }} {{ p.last_name }} <span class="muted">({{ p.cpr }})</span>{% else %}Unknown{% endif %}</td>
         <td>{{ n.subject }}</td>
         <td>{% if p %}
           <form method="post" action="{{ url_for('journal.journal') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="open">
             <input type="hidden" name="cpr" value="{{ p.cpr }}">
-            <button type="submit">Open</button>
+            <button type="submit" class="btn btn-small btn-secondary">Open</button>
           </form>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
-  {% else %}<p>No notices.</p>{% endif %}
+  </div>
+  {% else %}<div class="empty">No notices.</div>{% endif %}
+</section>
 {% endif %}
 {% endblock %}

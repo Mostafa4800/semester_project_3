@@ -34,8 +34,32 @@ def create_app():
     for module in (auth, pages, journal, guardian, admin, pharmacist):
         app.register_blueprint(module.bp)
 
+    _register_error_pages(app)
+
     from .services.auth_service import ensure_admin
     with app.app_context():
         print(ensure_admin(app.config["ADMIN_CPR"], app.config["ADMIN_PASSWORD"]))
 
     return app
+
+
+ERROR_TEXT = {
+    400: ("Bad request", "The form could not be accepted. Reload the page and try again."),
+    403: ("Access denied", "You do not have permission to see this page."),
+    404: ("Page not found", "The page you are looking for does not exist."),
+    405: ("Not allowed", "This action is not allowed here."),
+    413: ("Too large", "The submitted form was too large."),
+}
+
+
+def _register_error_pages(app):
+    """Friendly error pages (no stack traces, no new routes)."""
+    from flask import render_template
+
+    def handler(error):
+        title, message = ERROR_TEXT[error.code]
+        return render_template("error.html", code=error.code, title=title,
+                               message=message), error.code
+
+    for code in ERROR_TEXT:
+        app.register_error_handler(code, handler)

@@ -3,38 +3,47 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Medical Journal{% endblock %}</title>
+  <title>{% block title %}{% endblock %} · Medical Journal</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  {% if g.user %}
-  <nav>
-    <ul>
-      <li><a href="{{ url_for('pages.dashboard') }}">Dashboard</a></li>
-      <li><a href="{{ url_for('journal.my_journal') }}">My Journal</a></li>
-      {% if g.user.role in ('doctor', 'user') %}
-      <li><a href="{{ url_for('journal.journal') }}">Journal</a></li>
-      {% endif %}
-      {% if g.user.role == 'user' %}
-      <li><a href="{{ url_for('guardian.guardian') }}">Guardian</a></li>
-      {% endif %}
-      {% if g.user.role == 'admin' %}
-      <li><a href="{{ url_for('admin.admin') }}">Admin</a></li>
-      {% endif %}
-      {% if g.user.role == 'pharmacist' %}
-      <li><a href="{{ url_for('pharmacist.pharmacist') }}">Drug store</a></li>
-      {% endif %}
-      <li>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('pages.dashboard') if g.user else url_for('auth.login') }}"><span class="brand-mark">+</span>Medical Journal</a>
+      {% if g.user %}
+      {% set ep = request.endpoint %}
+      <nav aria-label="Main">
+        <ul class="nav">
+          <li><a href="{{ url_for('pages.dashboard') }}" {% if ep == 'pages.dashboard' %}aria-current="page"{% endif %}>Dashboard</a></li>
+          <li><a href="{{ url_for('journal.my_journal') }}" {% if ep == 'journal.my_journal' %}aria-current="page"{% endif %}>My Journal</a></li>
+          {% if g.user.role in ('doctor', 'user') %}
+          <li><a href="{{ url_for('journal.journal') }}" {% if ep == 'journal.journal' %}aria-current="page"{% endif %}>Journal</a></li>
+          {% endif %}
+          {% if g.user.role == 'user' %}
+          <li><a href="{{ url_for('guardian.guardian') }}" {% if ep == 'guardian.guardian' %}aria-current="page"{% endif %}>Guardian</a></li>
+          {% endif %}
+          {% if g.user.role == 'admin' %}
+          <li><a href="{{ url_for('admin.admin') }}" {% if ep == 'admin.admin' %}aria-current="page"{% endif %}>Admin</a></li>
+          {% endif %}
+          {% if g.user.role == 'pharmacist' %}
+          <li><a href="{{ url_for('pharmacist.pharmacist') }}" {% if ep == 'pharmacist.pharmacist' %}aria-current="page"{% endif %}>Drug store</a></li>
+          {% endif %}
+        </ul>
+      </nav>
+      <div class="userbox">
+        <span>{{ g.user.cpr }} · {{ g.user.role|capitalize }}</span>
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit">Log out</button>
+          <button type="submit" class="btn btn-small btn-light">Log out</button>
         </form>
-      </li>
-    </ul>
-  </nav>
-  {% endif %}
-  <main>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  <main id="main" class="container">
     {% with messages = get_flashed_messages() %}
-      {% for m in messages %}<p role="status">{{ m }}</p>{% endfor %}
+      {% for m in messages %}<div class="flash" role="status">{{ m }}</div>{% endfor %}
     {% endwith %}
     {% block content %}{% endblock %}
   </main>

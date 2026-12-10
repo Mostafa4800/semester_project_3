@@ -227,3 +227,34 @@ app/services/{person,guardian,journal,admin}_service.py,
 app/templates/{base,login,_entries,dashboard,my_journal,journal,guardian,
 admin,pharmacist}.html, reasoning.txt.
 STOP.
+
+-------------------------------------------------------------------------------
+SESSION / STEP 5 – GUI (2026-12-10)
+-------------------------------------------------------------------------------
+Built: app/static/style.css (one hand-written stylesheet, no framework, no
+CDN, no JS), all templates restyled, app/templates/error.html + error
+handlers for 400/403/404/405/413 in create_app (handlers, not new routes).
+
+Decisions:
+- Same routes, form names and behaviour as Step 4; only markup and CSS.
+- Stylesheet served from Flask's built-in /static (needed because the CSP
+  `default-src 'self'` blocks inline styles; no style="" attributes used).
+- Layout: coloured top bar with brand, role-based nav with the current page
+  highlighted (aria-current), user CPR/role and log out button; cards, page
+  headings with one-line explanations, empty-state boxes, badges for
+  note/prescription/role/status, centred login/register cards.
+- Usability/accessibility: labelled inputs (for/id), hints for limits and
+  formats, inputmode=numeric for CPR, visible focus ring, skip link, tables
+  scroll sideways on phones, responsive grid (1 column under ~640px).
+- Friendly error pages instead of Werkzeug's default text (no stack traces).
+
+Verification: Step 4 test suite still passes (only two text checks updated
+from "kid"/", parent" to the new "Kid"/"Parent" badges); 404/400 pages
+render; /static/style.css 200; Playwright screenshots of login, dashboard,
+doctor journal, admin, guardian (desktop + 390px phone) checked, no console
+errors. Fixed: missing gap below two-column rows, banner padding.
+
+Files changed: app/__init__.py, app/static/style.css, app/templates/*.html
+(base, login, register, _entries, dashboard, my_journal, journal, guardian,
+admin, pharmacist, error), reasoning.txt.
+STOP.

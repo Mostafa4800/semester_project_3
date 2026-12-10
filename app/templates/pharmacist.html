@@ -1,24 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Drug store{% endblock %}
 {% block content %}
-<h1>Drug store – prescriptions</h1>
-<p>Read-only.</p>
-{% if prescriptions %}
-<table>
-  <thead><tr><th>Date</th><th>Patient</th><th>CPR</th><th>Drug</th><th>Dosage</th><th>Notes</th><th>Doctor</th></tr></thead>
-  <tbody>
-  {% for e, p, doctor in prescriptions %}
-    <tr>
-      <td>{{ e.updated_at }}</td>
-      <td>{{ p.first_name ~ ' ' ~ p.last_name if p else 'Unknown' }}</td>
-      <td>{{ p.cpr if p else '' }}</td>
-      <td>{{ e.drug }}</td><td>{{ e.dosage }}</td><td>{{ e.title }}{% if e.body %}: {{ e.body }}{% endif %}</td>
-      <td>{{ doctor }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-{% else %}
-<p>No prescriptions.</p>
-{% endif %}
+<div class="page-head">
+  <h1>Drug store</h1>
+  <p>All prescriptions, newest first. Read-only.</p>
+</div>
+<section class="card">
+  {% if prescriptions %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Updated</th><th>Patient</th><th>CPR</th><th>Drug</th><th>Dosage</th><th>Notes</th><th>Doctor</th></tr></thead>
+    <tbody>
+    {% for e, p, doctor in prescriptions %}
+      <tr>
+        <td class="nowrap">{{ e.updated_at[:16] }}</td>
+        <td>{{ p.first_name ~ ' ' ~ p.last_name if p else 'Unknown' }}</td>
+        <td class="nowrap">{{ p.cpr if p else '' }}</td>
+        <td><strong>{{ e.drug }}</strong></td>
+        <td>{{ e.dosage }}</td>
+        <td class="details">{{ e.title }}{% if e.body %}: {{ e.body }}{% endif %}</td>
+        <td>{{ doctor }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty">No prescriptions.</div>
+  {% endif %}
+</section>
 {% endblock %}
