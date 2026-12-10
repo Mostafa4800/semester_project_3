@@ -93,3 +93,31 @@ Design decisions:
 - First admin is created at startup from ADMIN_CPR/ADMIN_PASSWORD in .env.
 
 Status: STOP, waiting for Step 2.
+
+---------------------------------------------------------------
+SESSION 3 - Step 2: Foundation (2026-12-10)
+---------------------------------------------------------------
+Created: requirements.txt, .env.example, config.py, db.py, models/person.py,
+models/user.py, app.py; data/users.db added to .gitignore.
+
+Decisions:
+- requirements: Flask 2.3.3, Werkzeug 2.3.7 (pinned so Flask 2.3.3 does not
+  pull Werkzeug 3.x), Jinja2 3.1.2, argon2-cffi 23.1.0, PyJWT 2.8.0.
+  No SQLAlchemy, no python-dotenv: config.py parses .env itself (KISS).
+- "Create secret for us": config.py generates SECRET_KEY and JWT_SECRET with
+  secrets.token_hex(32) and appends them to .env (gitignored) when missing.
+- db.py: cpr_synthetic.db via "file:...?mode=ro" uri=True; users.db
+  read-write; CREATE TABLE IF NOT EXISTS only on users.db.
+- StoredSecret model NOT created: secrets live in .env, the brief does not
+  ask for a DB-stored secret.
+- Host 0.0.0.0 as Step 2 says; the app is still reached at 127.0.0.1:8002.
+- No Python 3.10+ syntax (no match, no X | Y unions).
+
+Verification (Python 3.12):
+- App starts, prints "SQLite version: 3.45.1", serves on :8002 (404, no
+  routes yet as intended).
+- data/users.db created with table `user`.
+- cpr_synthetic.db sha256 unchanged before/after; a CREATE TABLE through the
+  mode=ro connection fails with "attempt to write a readonly database".
+
+Status: STOP, waiting for Step 3.
