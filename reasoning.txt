@@ -1,0 +1,49 @@
+REASONING LOG - Medical Journal Web App (semester_project_3)
+=============================================================
+
+---------------------------------------------------------------
+SESSION 1 - Step 0: Project brief (2026-12-10)
+---------------------------------------------------------------
+Scope of this step: restate brief, list assumptions, propose file tree.
+No code written.
+
+Repository state found: only README.md and .gitignore. The existing
+database (cpr_synthetic.db) is NOT in the repo yet -> must be supplied.
+
+Key decisions / reasoning:
+- Brief demands EXACT, intentionally old/unsafe stack for security
+  research -> versions are pinned and never upgraded.
+- "Apache 2.15.0" has no Apache HTTP Server/Flask meaning; treated as a
+  typo/unused and Flask 2.3.3 (built-in dev server) is used.
+- No SQLAlchemy in the stack -> plain stdlib sqlite3; "models" are small
+  Python classes + SQL in models/. This also satisfies the Step 6 check
+  "no SQLAlchemy 2.0 syntax" trivially.
+- Python 3.12 is required, but Step 6 forbids "Python 3.10+ syntax"
+  -> code will avoid match/case and X | Y type unions.
+- Two DBs: cpr_synthetic.db opened read-only (file:...?mode=ro, uri=True),
+  users.db read-write for app tables only.
+- Role is stored server-side in users.db, never taken from the client.
+- Guardian/kid are DERIVED roles (from GuardianLink rows), not stored roles.
+
+Architecture (planned):
+
+   Browser (Jinja HTML, minimal CSS, no JS)
+        |  HTTP 127.0.0.1:8002
+        v
+  +-------------------- Flask app (app.py / create_app) --------------------+
+  |  routes/            (Blueprints: HTTP only, call services)              |
+  |   auth  dashboard  journal  guardian  admin  pharmacist  misc(robots)    |
+  |        |  login_required / role_required (services/auth_service)        |
+  |        v                                                                 |
+  |  services/          (business rules, no Flask request objects)          |
+  |   auth  person  journal  guardian  admin                                 |
+  |        |                                                                 |
+  |        v                                                                 |
+  |  db.py + models/                                                         |
+  +-------|-----------------------------------------|------------------------+
+          v  read-only (mode=ro)                     v  read-write
+   cpr_synthetic.db (existing, untouched)      users.db (User, GuardianLink,
+   person records: cpr, name, gender,          JournalEntry, DoctorNotice)
+   birthdate, address
+
+Status: STOP after Step 0, waiting for Step 1.
