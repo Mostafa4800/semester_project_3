@@ -156,3 +156,30 @@ admin login -> 200 on admin-only view. Hashes stored as $argon2id$...
 cpr_synthetic.db sha256 unchanged. Test users.db deleted afterwards.
 
 Status: STOP, waiting for Step 4.
+
+---------------------------------------------------------------
+SESSION 4 (cont.) - Step 3 follow-up: CSRF + login limiting (2026-12-10)
+---------------------------------------------------------------
+User asked for the no-library versions of the two Step 3 suggestions.
+
+Created: services/csrf_service.py, models/login_attempt.py.
+Changed: app.py (init_csrf), db.py (creates login_attempt in users.db),
+services/auth_service.py (lockout), routes/auth.py (429 on lock),
+templates/login.html + register.html (hidden csrf_token field).
+
+Decisions:
+- CSRF: secrets.token_urlsafe(32) kept in the Flask session; a
+  before_request hook rejects every POST whose form field csrf_token does
+  not match (hmac.compare_digest) with 400. Exposed to Jinja as
+  csrf_token(). Every future POST form must include the hidden field.
+- Login limiting: table login_attempt(cpr, failures, locked_until) in
+  users.db. 5 failures for the same entered CPR -> locked 5 minutes (429),
+  even with the right password. Unknown CPRs are counted too, so the lock
+  does not reveal whether an account exists. Success clears the counter.
+
+Verification: POST without/with wrong token -> 400; valid register -> 302;
+5 wrong passwords -> 401, 6th -> 429; correct password while locked -> 429;
+after lock expiry -> 302 and counter cleared; unknown CPR also locks.
+cpr_synthetic.db sha256 unchanged; test users.db deleted.
+
+Status: STOP, waiting for Step 4.

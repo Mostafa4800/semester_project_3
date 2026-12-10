@@ -7,6 +7,7 @@
     <p class="{{ category }}">{{ message }}</p>
   {% endfor %}
   <form method="post" action="{{ url_for('auth.login') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>CPR <input name="cpr" required pattern="\d{6}-\d{4}" placeholder="DDMMYY-XXXX"></label><br>
     <label>Password <input name="password" type="password" required></label><br>
     <button type="submit">Login</button>

@@ -7,6 +7,7 @@ from config import Config
 from db import check_cpr_db, close_dbs, init_users_db
 from routes.auth import bp as auth_bp
 from services.auth_service import ensure_admin
+from services.csrf_service import init_csrf
 
 
 def create_app():
@@ -23,6 +24,7 @@ def create_app():
               "(password in .env)")
 
     app.teardown_appcontext(close_dbs)
+    init_csrf(app)
     app.register_blueprint(auth_bp)
     return app
 

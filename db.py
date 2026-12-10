@@ -9,6 +9,7 @@ from urllib.request import pathname2url
 
 from flask import current_app, g
 
+from models.login_attempt import LOGIN_ATTEMPT_TABLE_SQL
 from models.user import USER_TABLE_SQL
 
 
@@ -50,6 +51,7 @@ def init_users_db(path):
     conn = connect_users(path)
     try:
         conn.executescript(USER_TABLE_SQL)
+        conn.executescript(LOGIN_ATTEMPT_TABLE_SQL)
         conn.commit()
     finally:
         conn.close()

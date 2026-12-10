@@ -23,6 +23,8 @@ _DUMMY_HASH = _hasher.hash(secrets.token_hex(16))
 
 CPR_PATTERN = re.compile(r"^\d{6}-\d{4}$")
 MIN_PASSWORD_LENGTH = 8
+MAX_FAILED_LOGINS = 5
+LOCK_MINUTES = 5
 
 
 class AuthError(Exception):
@@ -92,14 +94,59 @@ def register_user(cpr, password, confirm):
         raise AuthError("Registration failed, please try again.")
 
 
+def _utcnow():
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def _is_locked(cpr):
+    row = get_users_db().execute(
+        "SELECT locked_until FROM login_attempt WHERE cpr = ?",
+        (cpr,)).fetchone()
+    if row is None or not row["locked_until"]:
+        return False
+    return datetime.datetime.fromisoformat(row["locked_until"]) > _utcnow()
+
+
+def _record_failure(cpr):
+    """Count a failed login; lock the CPR after MAX_FAILED_LOGINS."""
+    db = get_users_db()
+    db.execute(
+        "INSERT INTO login_attempt (cpr, failures) VALUES (?, 1) "
+        "ON CONFLICT(cpr) DO UPDATE SET failures = failures + 1", (cpr,))
+    failures = db.execute("SELECT failures FROM login_attempt WHERE cpr = ?",
+                          (cpr,)).fetchone()[0]
+    if failures >= MAX_FAILED_LOGINS:
+        until = _utcnow() + datetime.timedelta(minutes=LOCK_MINUTES)
+        db.execute("UPDATE login_attempt SET failures = 0, locked_until = ? "
+                   "WHERE cpr = ?", (until.isoformat(), cpr))
+    db.commit()
+
+
+def _clear_failures(cpr):
+    db = get_users_db()
+    db.execute("DELETE FROM login_attempt WHERE cpr = ?", (cpr,))
+    db.commit()
+
+
 def authenticate(cpr, password):
-    """Return the User on correct CPR + password, else None."""
-    user = get_user_by_cpr((cpr or "").strip())
+    """Return the User on correct CPR + password, else None.
+
+    Raises AuthError while the entered CPR is locked after too many
+    failed attempts (counted per entered CPR, existing or not).
+    """
+    cpr = (cpr or "").strip()
+    if _is_locked(cpr):
+        raise AuthError("Too many failed attempts. Try again in {} minutes."
+                        .format(LOCK_MINUTES))
+    user = get_user_by_cpr(cpr)
     if user is None:
         check_password(_DUMMY_HASH, password or "")
+        _record_failure(cpr)
         return None
     if not check_password(user.password_hash, password or ""):
+        _record_failure(cpr)
         return None
+    _clear_failures(cpr)
     return user
 
 

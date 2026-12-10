@@ -27,8 +27,12 @@ def register():
 @bp.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        user = authenticate(request.form.get("cpr"),
-                            request.form.get("password"))
+        try:
+            user = authenticate(request.form.get("cpr"),
+                                request.form.get("password"))
+        except AuthError as err:
+            flash(str(err), "error")
+            return render_template("login.html"), 429
         if user is None:
             flash("Wrong CPR or password.", "error")
             return render_template("login.html"), 401
