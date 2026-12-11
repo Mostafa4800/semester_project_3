@@ -221,3 +221,6 @@ __marimo__/
 
 # App runtime database (generated)
 data/users.db
+
+# Packaged version zips (sent to user, not versioned)
+deliverables/*.zip

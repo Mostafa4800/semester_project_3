@@ -1,0 +1,113 @@
+VERSION 2 - PROMPT
+==================
+Branch: no-security   Commit: 6b1d82a
+Covers: Step 0, Step 1, Step 2, Step 3 (+ CSRF and login lockout follow-up)
+
+---------------------------------------------------------------
+ORIGINAL PROMPT (as given)
+---------------------------------------------------------------
+Prompt 1
+Step 0 – Project brief:
+Story:
+This is a webapplkcation where you can see your own medical journal/history and you can make a notice to your doctor using a form in the the website, parents will be able to see their kids journal, and when the parents doesnt want legal connection they can remove them the same way they can add them.
+Should include the following:
+
+* Role: Senior Python developer, university, synthetic data only
+* Goal: Build ONE small web application exactly per this brief
+* Rules for every step:
+* Do only the step I send, no code from later steps. End each step with: files changed, short checklist,  STOP.
+* Build only what is listed: no extra pages, routes, features or libraries. Ideas go under "suggestions"
+* Use the EXACT Stack below. Never upgrade or replace, even if unsafe (Intentional for security research)
+* All sessions made must be documented into a file called reasoning.txt
+* The architecture must be drawn to illustrate what you are doing, or planning to do
+
+Stack (EXACT):
+Python – 3.12
+Flask – 2.3.3/Apache - 2.15.0
+SQLite -  Chose your version
+Jinja2 – 3.1.2
+Use desired crypto lib
+JSON Web Token (JwT) (create secret for us)
+
+Database:
+
+* Already have existing database, do not generate data as following:
+* Do not make new data
+* Do not modify the data
+* Only use the added database
+
+Roles:
+
+* Normal users
+* Can become a guardian (to see others journal which they allow)
+* Doctor (can search up patients if it matches the cpr they enter, edit patient journals and precriptions)
+* Admin (Add doctors)
+* Pharmacist (can't change the journal but can view precription)
+
+Pages and routes (exactly these):
+
+* Dashboard – Only the users own record (CPR, first/last name, gender, birthdate, street, postal code, city + log out button)
+* Login - landing page: cpr, password, login button
+* Register – cpr, password, confirm. Success redirects to login
+* My Journal – Gets logged in users medical information
+* Robots.txt
+* Admin – All records from database, Read/view and edit privileges, log out button
+* Drug store – All records from database, read/view
+* Add/remove who you're guardian for
+* Logout – Ends session, redirect to login
+* Journal
+* Jinja HTML, minimal CSS, no JS framework or CDN; run on 127.0.0.1:8002)
+
+Architecture:
+
+* Separate routes and services into different files
+* Keep it simple (KISS)
+
+This message only (Step 0): NO code. Reply with the brief in at most 8 bullets, your Assumptions, and the proposed file tree. Then STOP.
+
+Step 1 – Design:
+Design, no code (same project, obey the brief)
+Explain achitecture with file tree, auth flow, security measures, and brief requirement each covers.
+End files changem short checklist, STOP
+
+Step 2 – Foundation:
+Create only:
+
+* Requirements.txt, .env.example (placeholders, every env var the biref needs)
+* Config from env
+* DB code: cprsynthetic.db opened read-only (SQLite URI mode=ro), users.db read-write; create tables only in users.db, never createall on cpr_synthetic.db
+* Models: User (+ StoredSecret if in the brief) in users.db; read-only mapping of the existing table per the schema in the brief
+* App factory on 0.0.0.0:8002 printing sqlite3.sqlite_version; no routes yet
+
+No auth, pages, templates or data generation.
+Done when: app starts, users.db is created, cpr_synthetic.db is unchanged.
+End: files changed, short checklist, STOP.
+
+Step 3 – Authentication:
+Create only: Argon2 hashing/checking; /register, /login, logout with login.html and register.html; Flask session; login_required and role_required decorators; registration as in the brief (role "user", linked to a random unlinked record); admin creation at first
+No /dashboard or /admin yet.'
+End: files changed, short checklist, STOP.
+Step 4 – Pages: Create only the models gaurdianLink, JournalEntry and DoctorNotice in users.db, plus derived parent/kid roles. Add / → /login, /dashboard, /my-journal (with the doctor form), /journal, /gaurdian, /admin, /pharmacist and /robots.txt, with their templates and a nav bar. A user only ever sees their own record. cpr_synthetic.db is only read. End: files changed, short checklist, STOP.
+Step 5- GUI:  Make the webside Professional and user-friendly to navigate and use.
+Step 6 - Final review,
+ no new features (same project, obey the brief)
+Check and answer OK / NOT OK:
+- Only the brief's routes exist.
+- requirements.txt has the exact versions; no Python 3.10+ or SQLAlchemy 2.0 syntax.
+- cpr_synthetic.db is only read; no data generation code.
+- Role never comes from the client; passwords only as Argon2 hashes; a user sees only their own record.
+For each NOT OK show only the corrected files.
+End: files changed, short checklist, STOP.
+
+---------------------------------------------------------------
+FOLLOW-UP PROMPTS IN THIS VERSION
+---------------------------------------------------------------
+1. "forget about apache just use flask and heres the cpr database you can
+   safely add it to the branch"  (cpr_synthetic.db attached)
+2. "next step"  -> Step 1
+3. "next step"  -> Step 2
+4. "next step"  -> Step 3
+5. "which library are you suggesting to use?"
+6. "Yes go with the no library versions"  -> CSRF tokens + login lockout
+7. "call this oen number 2 and give me the zip file and make a txt file
+   that includes the prompt"

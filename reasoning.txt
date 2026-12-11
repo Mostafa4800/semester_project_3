@@ -183,3 +183,12 @@ after lock expiry -> 302 and counter cleared; unknown CPR also locks.
 cpr_synthetic.db sha256 unchanged; test users.db deleted.
 
 Status: STOP, waiting for Step 4.
+
+---------------------------------------------------------------
+SESSION 5 - Packaging "version 2" (2026-12-11)
+---------------------------------------------------------------
+User named the current state (Steps 0-3 + CSRF/lockout, commit 6b1d82a)
+"number 2". Created deliverables/prompt_2.txt (original prompt verbatim +
+follow-up prompts) and deliverables/2.zip (git archive of 6b1d82a +
+prompt_2.txt). .env and users.db are not in the zip (untracked/ignored).
+Zip is gitignored; prompt_2.txt is committed.
