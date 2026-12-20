@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<h1>Admin</h1>
+<p class="lead">Manage accounts and roles. Person records are read-only.</p>
+
+<div class="grid">
+  <section class="card">
+    <h2>Add doctor</h2>
+    <form method="post" action="{{ url_for('admin.admin') }}" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="add_doctor">
+      <label>CPR of a registered account <span class="hint">The person must have registered first.</span>
+        <input name="cpr" required pattern="\d{6}-\d{4}" placeholder="DDMMYY-XXXX" inputmode="numeric"></label>
+      <button type="submit">Make doctor</button>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Accounts ({{ accounts|length }})</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Name</th><th>CPR</th><th>Role</th><th>Created</th></tr></thead>
+    <tbody>
+    {% for u, p in accounts %}
+    <tr>
+      <td>{{ u.id }}</td>
+      <td>{% if p %}{{ p.first_name }} {{ p.last_name }}{% endif %}{% if u.id == g.user.id %} <span class="badge">you</span>{% endif %}</td>
+      <td>{% if p %}{{ p.cpr }}{% endif %}</td>
+      <td>
+        <form method="post" action="{{ url_for('admin.admin') }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="set_role">
+          <input type="hidden" name="user_id" value="{{ u.id }}">
+          <select name="role" aria-label="Role for account {{ u.id }}" class="w-auto">{% for r in roles %}<option value="{{ r }}" {% if r == u.role %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+          <button type="submit" class="secondary">Save</button>
+        </form>
+      </td>
+      <td>{{ u.created_at[:10] }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>All records</h2>
+  {% with param = 'page' %}{% include "_pager.html" %}{% endwith %}
+  {% include "_persons.html" %}
+</section>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}My Journal{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>My Journal</h1><p>Your medical history, prescriptions and messages to your doctor.</p></div>
+</div>
+{% if record is none %}
+<div class="card"><p class="empty">Your account is not linked to a person record, so there is no journal.</p></div>
+{% else %}
+<div class="grid grid-main">
+  <div class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Journal entries</h2><span class="muted">{{ record.entries|length }} total</span></div>
+      {% if record.entries %}
+      <ol class="timeline">
+        {% for e in record.entries %}
+        <li>
+          <h3>{{ e.title }}</h3>
+          <p class="meta">{{ e.created_at }} · {{ doctor(e.doctor_user_id) }}{% if e.updated_at != e.created_at %} · edited {{ e.updated_at }}{% endif %}</p>
+          <p class="pre">{{ e.body }}</p>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}<p class="empty">No journal entries yet.</p>{% endif %}
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Prescriptions</h2></div>
+      {% if record.prescriptions %}
+      <div class="table-wrap"><table>
+        <thead><tr><th>Drug</th><th>Dosage</th><th>Instructions</th><th>Status</th><th>Prescribed</th></tr></thead>
+        <tbody>{% for r in record.prescriptions %}
+        <tr><td><strong>{{ r.drug }}</strong></td><td>{{ r.dosage }}</td><td>{{ r.instructions or "–" }}</td>
+          <td>{% if r.active %}<span class="badge badge-success">Active</span>{% else %}<span class="badge">Ended</span>{% endif %}</td>
+          <td class="meta">{{ r.created_at[:10] }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="empty">No prescriptions.</p>{% endif %}
+    </section>
+  </div>
+
+  <aside class="stack">
+    <section class="card">
+      <div class="card-head"><h2>Message your doctor</h2></div>
+      <form method="post" action="{{ url_for('pages.my_journal') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="subject">Subject</label>
+          <input id="subject" name="subject" maxlength="200" required placeholder="e.g. Question about my medication"></div>
+        <div class="field"><label for="message">Message</label>
+          <textarea id="message" name="message" rows="5" maxlength="4000" required></textarea>
+          <span class="hint">Not for emergencies — call 112.</span></div>
+        <button type="submit" class="btn-block">Send notice</button>
+      </form>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Sent notices</h2></div>
+      {% for n in notices %}
+      <div class="notice">
+        <strong>{{ n.subject }}</strong>
+        {% if n.status == "read" %}<span class="badge badge-success">Read</span>{% else %}<span class="badge badge-warning">Sent</span>{% endif %}
+        <p class="meta">{{ n.created_at }}</p>
+        <p class="pre">{{ n.message }}</p>
+      </div>
+      {% else %}<p class="empty">No notices sent.</p>{% endfor %}
+    </section>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

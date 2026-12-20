@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ code }}{% endblock %}
+{% block content %}
+<section class="card error-card">
+  <p class="error-code">{{ code }}</p>
+  <h1>{{ name }}</h1>
+  <p class="muted">{{ description if code != 403 else "You don't have access to this page." }}</p>
+  <a class="btn btn-primary" href="{{ url_for('main.dashboard') if current_user else url_for('auth.login') }}">Go back</a>
+</section>
+{% endblock %}

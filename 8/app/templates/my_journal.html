@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}My Journal{% endblock %}
+{% block content %}
+<h1>My Journal</h1>
+<p class="lead">Notes and prescriptions written by your doctor.</p>
+<section class="card">
+  <h2>Entries and prescriptions</h2>
+  {% include "_entries.html" %}
+</section>
+<div class="grid">
+  <section class="card" id="notice">
+    <h2>Send a notice to your doctor</h2>
+    <form method="post" action="{{ url_for('main.my_journal') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Message <span class="hint">Describe your question or symptoms (max {{ max_message }} characters).</span>
+        <textarea name="message" rows="5" required maxlength="{{ max_message }}"></textarea></label>
+      <button type="submit">Send notice</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>My notices</h2>
+    {% if notices %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Sent</th><th>Message</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for n in notices %}
+      <tr><td>{{ n.created_at[:10] }}</td><td class="text">{{ n.message }}</td>
+          <td>{% if n.handled_at %}<span class="badge handled">handled</span>{% else %}<span class="badge open">open</span>{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="empty">You have not sent any notices.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{% if person %}Hello, {{ person.first_name }}{% else %}Dashboard{% endif %}</h1>
+    <p class="muted">Your personal record from the CPR registry. Only you can see this page.</p>
+  </div>
+  <form method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-secondary">Log out</button>
+  </form>
+</div>
+
+{% if person %}
+<div class="grid-2">
+  <section class="card">
+    <h2>Personal details</h2>
+    <dl class="details">
+      <dt>CPR</dt><dd class="mono">{{ person.cpr }}</dd>
+      <dt>First name</dt><dd>{{ person.first_name }}</dd>
+      <dt>Last name</dt><dd>{{ person.last_name }}</dd>
+      <dt>Gender</dt><dd>{{ person.gender_label }}</dd>
+      <dt>Birth date</dt><dd>{{ person.birth_date }}</dd>
+    </dl>
+  </section>
+  <section class="card">
+    <h2>Address</h2>
+    <dl class="details">
+      <dt>Street</dt><dd>{{ person.street }}</dd>
+      <dt>Postal code</dt><dd>{{ person.postal_code }}</dd>
+      <dt>City</dt><dd>{{ person.city }}</dd>
+    </dl>
+  </section>
+</div>
+<section class="card quick">
+  <h2>Quick actions</h2>
+  <div class="actions">
+    <a class="btn btn-primary" href="{{ url_for('journal.my_journal') }}">Open my journal</a>
+    <a class="btn btn-secondary" href="{{ url_for('journal.my_journal') }}#notice">Write to my doctor</a>
+    <a class="btn btn-secondary" href="{{ url_for('guardian.guardian') }}">Manage guardians</a>
+  </div>
+</section>
+{% else %}
+<div class="card"><p class="empty">Your account is not linked to a registry record.</p></div>
+{% endif %}
+{% endblock %}

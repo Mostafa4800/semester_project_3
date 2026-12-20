@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block auth %}
+<h1>Welcome back</h1>
+<p class="lead">Log in with your CPR number to see your medical journal.</p>
+<form method="post" action="{{ url_for('auth.login') }}" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="field">
+    <label for="cpr">CPR number</label>
+    <input id="cpr" name="cpr" value="{{ cpr }}" placeholder="DDMMYY-XXXX" pattern="\d{6}-\d{4}" inputmode="numeric" required autofocus>
+  </div>
+  <div class="field">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" maxlength="128" required>
+  </div>
+  <button type="submit" class="btn-block">Log in</button>
+</form>
+<p class="switch">New here? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+{% endblock %}

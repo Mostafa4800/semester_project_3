@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block auth %}
+<h1>Create your account</h1>
+<p class="lead">Your account is linked to your own CPR record.</p>
+<form method="post" action="{{ url_for('auth.register') }}" autocomplete="off">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="field">
+    <label for="cpr">CPR number</label>
+    <input id="cpr" name="cpr" value="{{ cpr }}" placeholder="DDMMYY-XXXX" pattern="\d{6}-\d{4}" inputmode="numeric" required autofocus>
+  </div>
+  <div class="field">
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" minlength="10" maxlength="128" required aria-describedby="pw-hint">
+    <span class="hint" id="pw-hint">At least 10 characters, mixing letters with digits or symbols.</span>
+  </div>
+  <div class="field">
+    <label for="confirm">Confirm password</label>
+    <input id="confirm" name="confirm" type="password" minlength="10" maxlength="128" required>
+  </div>
+  <button type="submit" class="btn-block">Create account</button>
+</form>
+<p class="switch">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a></p>
+{% endblock %}

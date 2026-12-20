@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, entry_list %}
+{% block title %}{{ 'Patients' if is_doctor else 'Journal' }}{% endblock %}
+{% block content %}
+
+{% if is_doctor %}
+<div class="page-head">
+  <div><h1>Patient journals</h1>
+  <p class="muted">Search by the patient's full CPR number. Every lookup is recorded in the audit log.</p></div>
+</div>
+
+<div class="grid-main">
+  <div>
+    <section class="card">
+      <form method="post" action="{{ url_for('journal.journal') }}" class="search-bar">
+        {{ csrf() }}<input type="hidden" name="action" value="search">
+        <label for="cpr" class="sr-only">Patient CPR</label>
+        <input id="cpr" name="cpr" placeholder="Patient CPR (DDMMYY-XXXX)" required maxlength="11"
+               pattern="[0-9]{6}-?[0-9]{4}" inputmode="numeric" autocomplete="off">
+        <button type="submit" class="btn btn-primary">Find patient</button>
+      </form>
+    </section>
+
+    {% if patient %}
+    <section class="card patient-card">
+      <div class="row-between">
+        <div>
+          <h2>{{ patient.full_name }}</h2>
+          <p class="muted"><span class="mono">{{ patient.cpr }}</span> · {{ patient.gender_label }} · born {{ patient.birth_date }}{% if patient.age() is not none %} ({{ patient.age() }} yrs){% endif %}</p>
+        </div>
+        <form method="post" action="{{ url_for('journal.journal') }}">
+          {{ csrf() }}<input type="hidden" name="action" value="clear">
+          <button class="btn btn-ghost btn-sm" type="submit">Close patient</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>New journal entry</h2>
+      <form method="post" action="{{ url_for('journal.journal') }}" class="form">
+        {{ csrf() }}<input type="hidden" name="action" value="add_entry">
+        {% include "_entry_fields.html" %}
+        <button type="submit" class="btn btn-primary">Add entry</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Journal <span class="count">{{ patient_entries|length }}</span></h2>
+      {% call(e) entry_list(patient_entries, authors, "No journal entries yet.") %}
+        <details class="edit">
+          <summary>Edit entry</summary>
+          <form method="post" action="{{ url_for('journal.journal') }}" class="form">
+            {{ csrf() }}<input type="hidden" name="action" value="update_entry">
+            <input type="hidden" name="entry_id" value="{{ e.id }}">
+            {% include "_entry_fields.html" %}
+            <button type="submit" class="btn btn-primary btn-sm">Save changes</button>
+          </form>
+        </details>
+      {% endcall %}
+    </section>
+    {% else %}
+    <section class="card"><p class="empty">No patient open. Search by CPR or open a notice from the inbox.</p></section>
+    {% endif %}
+  </div>
+
+  <aside>
+    {% if patient %}
+    <section class="card">
+      <h2>Notices from {{ patient.first_name }}</h2>
+      {% if patient_notices %}
+      <ul class="notice-list">
+        {% for n in patient_notices %}
+        <li>
+          <div class="row-between"><strong>{{ n.subject }}</strong>
+            <span class="status status-{{ n.status }}">{{ n.status|capitalize }}</span></div>
+          <p class="pre small">{{ n.message }}</p>
+          <div class="row-between"><time class="muted small">{{ n.created_at[:16] }}</time>
+          {% if n.status == 'open' %}
+          <form method="post" action="{{ url_for('journal.journal') }}">
+            {{ csrf() }}<input type="hidden" name="action" value="handle_notice">
+            <input type="hidden" name="notice_id" value="{{ n.id }}">
+            <button class="btn btn-secondary btn-sm" type="submit">Mark handled</button>
+          </form>
+          {% endif %}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="empty">No notices.</p>{% endif %}
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <h2>Inbox <span class="count">{{ inbox|length }}</span></h2>
+      {% if inbox %}
+      <ul class="notice-list">
+        {% for n, p in inbox %}
+        <li>
+          <strong>{{ n.subject }}</strong>
+          <p class="muted small">{{ p.full_name if p else 'Unknown patient' }} · {{ n.created_at[:16] }}</p>
+          <form method="post" action="{{ url_for('journal.journal') }}">
+            {{ csrf() }}<input type="hidden" name="action" value="open_notice">
+            <input type="hidden" name="notice_id" value="{{ n.id }}">
+            <button class="btn btn-secondary btn-sm" type="submit">Open patient</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="empty">No open notices.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endif %}
+
+{% if wards or ward %}
+<div class="page-head {% if is_doctor %}spaced{% endif %}">
+  <div><h1>Journals I am guardian for</h1>
+  <p class="muted">Read-only. Manage links on the <a href="{{ url_for('guardian.guardian') }}">Guardian</a> page.</p></div>
+</div>
+<div class="grid-main">
+  <section class="card">
+    {% if ward %}
+    <div class="row-between">
+      <h2>{{ ward.full_name }}</h2>
+      <form method="post" action="{{ url_for('journal.journal') }}">
+        {{ csrf() }}<input type="hidden" name="action" value="close_ward">
+        <button class="btn btn-ghost btn-sm" type="submit">Close</button>
+      </form>
+    </div>
+    {{ entry_list(ward_entries, authors, "This journal is empty.") }}
+    {% else %}
+    <p class="empty">Choose a person to read their journal.</p>
+    {% endif %}
+  </section>
+  <aside class="card">
+    <h2>People</h2>
+    <ul class="people">
+      {% for l, p in wards %}
+      <li class="row-between">
+        <span>{{ p.full_name if p else 'Unknown' }}</span>
+        <form method="post" action="{{ url_for('journal.journal') }}">
+          {{ csrf() }}<input type="hidden" name="action" value="open_ward">
+          <input type="hidden" name="link_id" value="{{ l.id }}">
+          <button class="btn btn-secondary btn-sm" type="submit">View journal</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </aside>
+</div>
+{% elif not is_doctor %}
+<div class="page-head"><div><h1>Journal</h1></div></div>
+<section class="card"><p class="empty">You are not an active guardian for anyone yet.
+  <a href="{{ url_for('guardian.guardian') }}">Add someone on the Guardian page.</a></p></section>
+{% endif %}
+{% endblock %}

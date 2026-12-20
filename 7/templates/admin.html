@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% macro role_badge(role) %}<span class="badge {{ {'admin':'badge-danger','doctor':'badge-primary','pharmacist':'badge-warning'}.get(role, 'badge-success') }}">{{ role }}</span>{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Administration</h1><p>All records, staff accounts and the audit trail.</p></div>
+</div>
+<nav class="sub-nav" aria-label="Sections">
+  <a href="#records">Records ({{ data.total }})</a><a href="#staff">Staff accounts ({{ staff|length }})</a>
+  <a href="#add-staff">Add doctor / pharmacist</a><a href="#audit">Audit log</a>
+</nav>
+
+<div class="stack">
+  <section class="card" id="records">
+    <div class="card-head"><h2>All records</h2><span class="muted">{{ data.total }} persons · CPR register is read-only, accounts are editable</span></div>
+    <form method="post" action="{{ url_for('admin.admin') }}" class="form-row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="filter">
+      <div class="field"><label for="filter-cpr">Find by CPR</label>
+        <input id="filter-cpr" name="cpr" value="{{ cpr }}" placeholder="DDMMYY-XXXX" pattern="\d{6}-\d{4}" autocomplete="off"></div>
+      <button type="submit">Filter</button>
+      {% if cpr %}<a class="btn btn-secondary" href="{{ url_for('admin.admin') }}">Show all</a>{% endif %}
+    </form>
+    <br>
+    <div class="table-wrap"><table>
+      <thead><tr><th>CPR</th><th>Name</th><th>Gender</th><th>Birth date</th><th>Address</th><th>Account</th><th></th></tr></thead>
+      <tbody>
+      {% for row in data.rows %}{% set p = row.person %}{% set u = row.account %}
+      <tr>
+        <td class="mono">{{ p.cpr }}</td><td>{{ p.full_name }}</td><td>{{ p.gender }}</td><td>{{ p.birth_date }}</td>
+        <td>{{ p.street }}, {{ p.postal_code }} {{ p.city }}</td>
+        <td>{% if u %}{{ role_badge(u.role) }}{% if u.locked_until %} <span class="badge badge-danger">locked</span>{% endif %}{% else %}<span class="muted">No account</span>{% endif %}</td>
+        <td>{% if u %}{% include "_account_actions.html" %}{% endif %}</td>
+      </tr>
+      {% else %}<tr><td colspan="7" class="muted">No records found.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    {% if not cpr and data.pages > 1 %}
+    <div class="pager">
+      {% if data.page > 1 %}<a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin', page=data.page - 1) }}#records">← Previous</a>{% else %}<span></span>{% endif %}
+      <span class="muted">Page {{ data.page }} of {{ data.pages }}</span>
+      {% if data.page < data.pages %}<a class="btn btn-secondary btn-sm" href="{{ url_for('admin.admin', page=data.page + 1) }}#records">Next →</a>{% else %}<span></span>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="grid grid-2">
+    <section class="card" id="staff">
+      <div class="card-head"><h2>Staff accounts</h2></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>CPR</th><th>Role</th><th></th></tr></thead>
+        <tbody>
+        {% for u in staff %}
+        <tr><td class="mono">{{ u.cpr }}</td><td>{{ role_badge(u.role) }}{% if u.locked_until %} <span class="badge badge-danger">locked</span>{% endif %}</td>
+          <td>{% include "_account_actions.html" %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+
+    <section class="card" id="add-staff">
+      <h2>Add doctor or pharmacist</h2>
+      <form method="post" action="{{ url_for('admin.admin') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="create_staff">
+        <div class="field"><label for="staff-cpr">CPR number</label>
+          <input id="staff-cpr" name="cpr" placeholder="DDMMYY-XXXX" pattern="\d{6}-\d{4}" required autocomplete="off"></div>
+        <div class="field"><label for="staff-role">Role</label>
+          <select id="staff-role" name="role"><option value="doctor">Doctor</option><option value="pharmacist">Pharmacist</option></select></div>
+        <div class="field"><label for="staff-pw">Initial password</label>
+          <input id="staff-pw" name="password" type="password" minlength="10" maxlength="128" required>
+          <span class="hint">If the person already has an account, change its role in the records table instead.</span></div>
+        <button type="submit">Create account</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="card" id="audit">
+    <div class="card-head"><h2>Audit log</h2><span class="muted">Latest 50 events</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Time (UTC)</th><th>Account</th><th>Action</th><th>Person id</th></tr></thead>
+      <tbody>
+      {% for a in audit %}
+      <tr><td class="mono">{{ a.at }}</td><td>#{{ a.actor_user_id }}</td><td>{{ a.action }}</td><td>{{ a.target_person_id or "–" }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">No events yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

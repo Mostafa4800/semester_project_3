@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+{% set tiles = {
+  "pages.my_journal": "Your journal entries, prescriptions and notices to your doctor",
+  "journal.journal": "Patient journals you can access",
+  "guardian.guardian": "Manage who you are guardian for",
+  "pharmacy.pharmacist": "All prescriptions (read-only)",
+  "admin.admin": "Records, staff accounts and audit log"} %}
+<div class="page-head">
+  <div>
+    <h1>{% if person %}Hello, {{ person.first_name }}{% else %}Dashboard{% endif %}</h1>
+    <p>Signed in as <span class="badge badge-primary">{{ g.user.role }}</span>
+      {% for d in derived %} <span class="badge badge-success">{{ d }}</span>{% endfor %}</p>
+  </div>
+  <form method="post" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn-secondary">Log out</button>
+  </form>
+</div>
+
+<div class="stack">
+  <section class="card">
+    <div class="card-head"><h2>Your record</h2><span class="muted">From the CPR register · read-only</span></div>
+    {% if person %}
+    <dl class="record">
+      <div><dt>CPR</dt><dd class="mono">{{ person.cpr }}</dd></div>
+      <div><dt>First name</dt><dd>{{ person.first_name }}</dd></div>
+      <div><dt>Last name</dt><dd>{{ person.last_name }}</dd></div>
+      <div><dt>Gender</dt><dd>{{ {"M": "Male", "F": "Female"}.get(person.gender, person.gender) }}</dd></div>
+      <div><dt>Birth date</dt><dd>{{ person.birth_date }}</dd></div>
+      <div><dt>Street</dt><dd>{{ person.street }}</dd></div>
+      <div><dt>Postal code</dt><dd>{{ person.postal_code }}</dd></div>
+      <div><dt>City</dt><dd>{{ person.city }}</dd></div>
+    </dl>
+    {% else %}
+    <p class="empty">This {{ g.user.role }} account (CPR <span class="mono">{{ g.user.cpr }}</span>) is not linked to a person record.</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <h2>Go to</h2>
+    <div class="tiles">
+      {% for endpoint, label in nav if endpoint != "pages.dashboard" %}
+      <a class="tile" href="{{ url_for(endpoint) }}"><strong>{{ label }}</strong><span>{{ tiles.get(endpoint, "") }}</span></a>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Guardian{% endblock %}
+{% block content %}
+<h1>Guardian</h1>
+<p class="lead">Add or remove the people you are guardian for, and see their journals.</p>
+
+{% if child %}
+<section class="card">
+  <div class="inline">
+    <h2 class="grow">Journal of {{ child.first_name }} {{ child.last_name }}</h2>
+    <a class="button secondary" href="{{ url_for('guardian.guardian') }}">Close</a>
+  </div>
+  {% with entries = child_entries %}{% include "_entries.html" %}{% endwith %}
+</section>
+{% endif %}
+
+<div class="grid">
+  <section class="card">
+    <h2>Add someone</h2>
+    <form method="post" action="{{ url_for('guardian.guardian') }}" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="add">
+      <label>Their CPR number <input name="cpr" required pattern="\d{6}-\d{4}" placeholder="DDMMYY-XXXX" inputmode="numeric"></label>
+      <label>Their birth date <input type="date" name="birth_date" required></label>
+      <button type="submit">Add</button>
+    </form>
+    <p class="muted">Children under 18 are added straight away. People aged 18 or over get a request they must accept.</p>
+  </section>
+
+  <section class="card">
+    <h2>People I am guardian for</h2>
+    {% if kids %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for link, p in kids %}
+      <tr>
+        <td>{% if p %}{{ p.first_name }} {{ p.last_name }}<br><span class="muted">{{ p.cpr }}</span>{% endif %}</td>
+        <td><span class="badge {{ link.status }}">{{ 'waiting for acceptance' if link.status == 'pending' else link.status }}</span></td>
+        <td>
+          {% if link.status == 'active' %}<a class="button secondary" href="{{ url_for('guardian.guardian', child=link.child_person_id) }}">View journal</a>{% endif %}
+          <form method="post" action="{{ url_for('guardian.guardian') }}" class="row-action">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="remove">
+            <input type="hidden" name="link_id" value="{{ link.id }}">
+            <button type="submit" class="danger">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p class="empty">You are not guardian for anyone yet.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>My guardians</h2>
+  {% if guardians %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for link, p in guardians %}
+    <tr>
+      <td>{% if p %}{{ p.first_name }} {{ p.last_name }}{% endif %}</td>
+      <td><span class="badge {{ link.status }}">{{ 'asks to be your guardian' if link.status == 'pending' else link.status }}</span></td>
+      <td>
+        {% if link.status == 'pending' %}
+        <form method="post" action="{{ url_for('guardian.guardian') }}" class="row-action">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="accept">
+          <input type="hidden" name="link_id" value="{{ link.id }}">
+          <button type="submit">Accept</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('guardian.guardian') }}" class="row-action">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="remove">
+          <input type="hidden" name="link_id" value="{{ link.id }}">
+          <button type="submit" class="danger">{{ 'Decline' if link.status == 'pending' else 'Remove' }}</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="empty">Nobody is registered as your guardian.</p>
+  {% endif %}
+</section>
+{% endblock %}

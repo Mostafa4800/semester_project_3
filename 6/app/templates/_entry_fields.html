@@ -1,0 +1,26 @@
+{# Shared fields for add/edit; `e` is the entry when editing #}
+<div class="field-row">
+  <div>
+    <label>Type</label>
+    <select name="entry_type">
+      <option value="note" {% if e is defined and e.entry_type == 'note' %}selected{% endif %}>Note</option>
+      <option value="prescription" {% if e is defined and e.entry_type == 'prescription' %}selected{% endif %}>Prescription</option>
+    </select>
+  </div>
+  <div class="grow">
+    <label>Title</label>
+    <input name="title" maxlength="200" required value="{{ e.title if e is defined else '' }}">
+  </div>
+</div>
+<label>Details</label>
+<textarea name="body" rows="4" maxlength="5000" required>{{ e.body if e is defined else '' }}</textarea>
+<div class="field-row">
+  <div class="grow">
+    <label>Drug <span class="muted small">(prescriptions)</span></label>
+    <input name="drug" maxlength="200" value="{{ (e.drug or '') if e is defined else '' }}">
+  </div>
+  <div class="grow">
+    <label>Dosage <span class="muted small">(prescriptions)</span></label>
+    <input name="dosage" maxlength="300" value="{{ (e.dosage or '') if e is defined else '' }}">
+  </div>
+</div>

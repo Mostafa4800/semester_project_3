@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Log in</h1>
+  <p class="lead">See your medical journal and contact your doctor.</p>
+  <form method="post" action="{{ url_for('auth.login') }}" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>CPR number <span class="hint">Format: DDMMYY-XXXX</span>
+      <input name="cpr" value="{{ cpr }}" required pattern="\d{6}-\d{4}" placeholder="DDMMYY-XXXX" inputmode="numeric" autofocus></label>
+    <label>Password
+      <input type="password" name="password" required maxlength="128"></label>
+    <button type="submit" class="full">Log in</button>
+  </form>
+  <p class="muted">No account yet? <a href="{{ url_for('auth.register') }}">Register here</a>.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager %}
+{% block title %}Drug store{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Drug store</h1>
+  <p class="muted">Read-only view of prescriptions and registry records. Journals cannot be changed here.</p></div>
+</div>
+
+<section class="card">
+  <h2>Prescriptions <span class="count">{{ prescriptions|length }}</span></h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Patient</th><th>CPR</th><th>Drug</th><th>Dosage</th><th>Title</th><th>Updated</th></tr></thead>
+    <tbody>
+    {% for rx in prescriptions %}
+      {% set p = patients.get(rx.person_id) %}
+      <tr><td>{{ p.full_name if p else 'Unknown' }}</td><td class="mono">{{ p.cpr if p else '' }}</td>
+      <td><strong>{{ rx.drug }}</strong></td><td>{{ rx.dosage }}</td><td>{{ rx.title }}</td><td>{{ rx.updated_at[:16] }}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No prescriptions.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>All records</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>CPR</th><th>Name</th><th>Gender</th><th>Birth date</th><th>Address</th></tr></thead>
+    <tbody>
+    {% for p in persons %}
+      <tr><td class="mono">{{ p.cpr }}</td><td>{{ p.full_name }}</td><td>{{ p.gender }}</td>
+      <td>{{ p.birth_date }}</td><td>{{ p.street }}, {{ p.postal_code }} {{ p.city }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ pager('pharmacist.pharmacist', page, pages) }}
+</section>
+{% endblock %}

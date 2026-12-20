@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · Medical Journal</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% macro flashes() %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}<div class="flashes" role="status">
+      {% for category, message in messages %}<p class="flash flash-{{ category }}">{{ message }}</p>{% endfor %}
+    </div>{% endif %}
+  {% endwith %}
+{% endmacro %}
+{% if g.user %}
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{{ url_for('pages.dashboard') }}"><span class="logo" aria-hidden="true"></span>Medical Journal</a>
+      <nav aria-label="Main">
+        <ul class="menu">
+          {% for endpoint, label in nav %}
+          <li><a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a></li>
+          {% endfor %}
+        </ul>
+      </nav>
+      <div class="account">
+        <span class="who"><strong>{{ me }}</strong>{{ g.user.role|capitalize }}</span>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn-secondary btn-sm">Log out</button>
+        </form>
+      </div>
+    </div>
+  </header>
+  <main id="main" class="container">
+    {{ flashes() }}
+    {% block content %}{% endblock %}
+  </main>
+{% else %}
+  <main class="auth">
+    <div class="card">
+      <div class="brand"><span class="logo" aria-hidden="true"></span>Medical Journal</div>
+      {{ flashes() }}
+      {% block auth %}{% endblock %}
+    </div>
+  </main>
+{% endif %}
+</body>
+</html>

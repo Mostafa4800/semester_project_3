@@ -1,0 +1,37 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro entry_list(entries, authors, empty_text) %}
+  {% if entries %}
+  <ul class="timeline">
+    {% for e in entries %}
+    <li class="entry entry-{{ e.entry_type }}">
+      <div class="entry-head">
+        <span class="tag tag-{{ e.entry_type }}">{{ 'Prescription' if e.entry_type == 'prescription' else 'Note' }}</span>
+        <h3>{{ e.title }}</h3>
+        <time>{{ e.created_at[:16] }}{% if e.updated_at != e.created_at %} · edited {{ e.updated_at[:16] }}{% endif %}</time>
+      </div>
+      {% if e.entry_type == 'prescription' %}
+      <dl class="rx"><dt>Drug</dt><dd>{{ e.drug }}</dd><dt>Dosage</dt><dd>{{ e.dosage }}</dd></dl>
+      {% endif %}
+      <p class="pre">{{ e.body }}</p>
+      {% if authors %}<p class="muted small">By {{ authors.get(e.author_user_id, 'Doctor') }}</p>{% endif %}
+      {{ caller(e) if caller }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">{{ empty_text }}</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro pager(endpoint, page, pages) %}
+  {% if pages > 1 %}
+  <nav class="pager" aria-label="Pagination">
+    {% if page > 1 %}<a class="btn btn-ghost btn-sm" href="{{ url_for(endpoint, page=1) }}">« First</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for(endpoint, page=page-1) }}">‹ Prev</a>{% endif %}
+    <span>Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-ghost btn-sm" href="{{ url_for(endpoint, page=page+1) }}">Next ›</a>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for(endpoint, page=pages) }}">Last »</a>{% endif %}
+  </nav>
+  {% endif %}
+{% endmacro %}

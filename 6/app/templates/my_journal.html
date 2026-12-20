@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, entry_list %}
+{% block title %}My Journal{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>My Journal</h1>
+    <p class="muted">Notes and prescriptions written by your doctor.</p>
+  </div>
+</div>
+{% if not person %}
+<div class="card"><p class="empty">Your account is not linked to a registry record.</p></div>
+{% else %}
+<div class="grid-main">
+  <section class="card">
+    <h2>Journal entries <span class="count">{{ entries|length }}</span></h2>
+    {{ entry_list(entries, None, "Your journal is empty. Entries appear here after a doctor's visit.") }}
+  </section>
+
+  <aside>
+    <section class="card" id="notice">
+      <h2>Write to your doctor</h2>
+      <p class="muted small">Not for emergencies — call 112.</p>
+      <form method="post" action="{{ url_for('journal.my_journal') }}" class="form">
+        {{ csrf() }}
+        <label for="subject">Subject</label>
+        <input id="subject" name="subject" maxlength="200" required value="{{ form.get('subject', '') }}">
+        <label for="message">Message</label>
+        <textarea id="message" name="message" rows="6" maxlength="3000" required>{{ form.get('message', '') }}</textarea>
+        <button type="submit" class="btn btn-primary btn-block">Send notice</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>My notices <span class="count">{{ notices|length }}</span></h2>
+      {% if notices %}
+      <ul class="notice-list">
+        {% for n in notices %}
+        <li>
+          <div class="row-between"><strong>{{ n.subject }}</strong>
+            <span class="status status-{{ n.status }}">{{ n.status|capitalize }}</span></div>
+          <p class="pre small">{{ n.message }}</p>
+          <time class="muted small">{{ n.created_at[:16] }}</time>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="empty">You have not sent any notices.</p>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,225 @@
+MedJournal – reasoning log (all sessions/steps)
+================================================================================
+Session 1 – 2026-12-11. Steps 0–5 done one after another in a single session.
+Every step lists: what was decided and why, files changed, checklist, MOVE ON.
+
+================================================================================
+STEP 0 – PROJECT BRIEF
+================================================================================
+Brief (8 bullets):
+1. A small Flask web app where a citizen logs in with CPR + password, sees their own
+   registry record (Dashboard) and their own medical journal (My Journal).
+2. From My Journal they can send a notice (message) to their doctor through a form.
+3. Users can become guardians: add/remove the people they are guardian for and read
+   those people's journals. Derived roles: parent / kid.
+4. Doctors search for a patient by exact CPR and add/edit journal entries and prescriptions.
+5. Pharmacists ("Drug store") view registry records and prescriptions, read-only.
+6. Admin sees all records, edits accounts and adds doctors. The first admin is created at start.
+7. cpr_synthetic.db is used read-only and never changed. App data lives in users.db.
+8. Exact stack: Python 3.12, Flask 2.3.3, Jinja2 3.1.2, SQLite, PyJWT, cryptography.
+   Jinja HTML, minimal CSS, no JS framework or CDN, 127.0.0.1:8002.
+
+Assumptions:
+A1 "Linked to a random unlinked record": the account is linked to the persons row whose
+   CPR the user typed, if that row has no account yet. Linking to a truly random row
+   would show a stranger's personal data on the Dashboard (privacy breach), and the
+   Dashboard must show "the user's own record". This is a deliberate interpretation.
+A2 Admin "edit privileges" over "all records": the brief also says "do not modify the
+   data" of cpr_synthetic.db, so the two conflict. Admin edits the ACCOUNTS linked to
+   records (role, enabled/disabled) in users.db. Registry rows stay read-only.
+A3 Prescriptions are journal entries with entry_type='prescription' (drug + dosage).
+   This keeps the model list of Step 4 (GuardianLink, JournalEntry, DoctorNotice).
+A4 Pharmacists are created by an admin setting role=pharmacist on an existing account.
+   The brief has no other way to get that role.
+A5 Guardian "which they allow": a link is active at once only for a minor (<18) at
+   the same street + postal code (registry proof of a household). Every other link is
+   pending until the ward approves it. Either side can remove a link.
+A6 Host: the brief says 127.0.0.1:8002 but Step 2 says 0.0.0.0:8002. The default is the
+   safer 127.0.0.1. HOST=0.0.0.0 in .env gives the Step 2 behaviour.
+A7 cpr_synthetic.db is not in the repo. The user places it at data/cpr_synthetic.db
+   (or sets CPR_DB_PATH). The app refuses to start without it and never creates it.
+A8 "Models" without an ORM: SQLAlchemy is not in the stack, so the models are
+   dataclasses and the services use the stdlib sqlite3 module.
+A9 Pinned transitive deps (Werkzeug 2.3.7 etc.) are not "extra libraries". Flask
+   2.3.3 needs them.
+
+Proposed file tree: see STEP 1 (final tree is identical).
+
+Files changed: none (no code in step 0)
+Checklist: [x] brief ≤ 8 bullets  [x] assumptions  [x] file tree
+MOVE ON TO NEXT STEP
+
+================================================================================
+STEP 1 – DESIGN
+================================================================================
+File tree
+medjournal/
+├── run.py                     entry point, 127.0.0.1:8002, debug off
+├── requirements.txt           exact pins
+├── .env.example / .env        every env var (.env holds generated secrets, git-ignored)
+├── reasoning.txt              this file
+├── ARCHITECTURE.md            drawn architecture + auth flow + access matrix
+├── README.md                  how to run
+├── data/                      cpr_synthetic.db (provided) + users.db (created)
+└── app/
+    ├── __init__.py            create_app: config, DBs, secrets, first admin, hooks
+    ├── config.py              Config from env + tiny .env loader (no python-dotenv)
+    ├── db.py                  ro connection to cpr db, rw users.db, schema (users.db only)
+    ├── models.py              Person (read-only), User, StoredSecret, GuardianLink,
+    │                          JournalEntry, DoctorNotice
+    ├── security.py            hashing, JWT, Fernet, CSRF, throttle, headers, decorators
+    ├── services/              auth, person, journal, guardian, user(admin), audit
+    ├── routes/                auth, main, journal, guardian, admin, pharmacist
+    ├── templates/             base + one template per page + macros + error
+    └── static/style.css
+
+Architecture → requirement covered
+- routes/ vs services/ split ................ "Separate routes and services into different files"
+- db.py mode=ro + PRAGMA query_only ......... "only use the added database, do not modify"
+- users.db for every app table .............. "create tables only in users.db"
+- role column + derived parent/kid .......... Roles section of the brief
+- one blueprint per page group .............. "Pages and routes (exactly these)"
+
+Auth flow (also drawn in ARCHITECTURE.md §2)
+register → users(role='user', person_id) → /login → scrypt verify → session.clear()
+→ signed session cookie carries a JWT {sub, role, tv, exp 30 min} → every request
+re-checks JWT + DB (active, role, token_version) → logout bumps token_version.
+
+Security measures → why
+- scrypt password hashing (Werkzeug), dummy-hash timing equaliser .. credential safety
+- PyJWT HS256, algorithm pinned, exp/iat/sub required ............. "JSON Web Token"
+- token_version revocation ...................................... logout really ends the session
+- session cookie HttpOnly, SameSite=Strict, Secure via env ......... session theft / CSRF
+- CSRF token on every POST (hand-made, no Flask-WTF) ............... forged form posts
+- Fernet encryption of journal + notice text in users.db ........... "use desired crypto lib"
+- parameterised SQL everywhere .................................... SQL injection
+- Jinja autoescape, no |safe ...................................... XSS
+- CSP script-src 'none', frame-ancestors 'none', nosniff, no-referrer . XSS / clickjacking
+- Cache-Control: no-store on pages ................................ medical data in caches
+- role_required + ownership in every WHERE clause ................. IDOR / privilege escalation
+- login throttle per CPR + per IP ................................. brute force
+- generic register/login/guardian errors .......................... CPR enumeration
+- audit_log of every journal access/change ........................ accountability
+- robots.txt Disallow: / + noindex meta ........................... "Robots.txt"
+- custom error pages, no tracebacks, debug off .................... information leakage
+
+Files changed: none (design only, recorded here and in ARCHITECTURE.md)
+Checklist: [x] file tree  [x] auth flow  [x] security measures mapped to requirements
+MOVE ON TO NEXT STEP
+
+================================================================================
+STEP 2 – FOUNDATION
+================================================================================
+- requirements.txt pins the exact stack. PyJWT 2.8.0 is the JWT library and
+  cryptography 43.0.3 the crypto library (both chosen by me as the brief allows).
+- .env.example lists every variable. A real .env was generated with random
+  SECRET_KEY, JWT_SECRET and a Fernet DATA_ENCRYPTION_KEY ("create secret for us").
+  File mode is 600 and it is git-ignored.
+- StoredSecret: if SECRET_KEY or JWT_SECRET is missing or still "change-me", a
+  secret is generated once and stored in users.db.stored_secrets. The encryption key is
+  NOT stored there on purpose: keeping a key next to the data it protects defeats it.
+- db.py opens cpr_synthetic.db with sqlite URI mode=ro and PRAGMA query_only=ON.
+  Tables are created only in users.db.
+- The app factory prints sqlite3.sqlite_version (3.45.1 in the test env) and the
+  persons count.
+- Verification: the cpr db sha256 was equal before and after the full test run. An
+  UPDATE through the app connection fails with "attempt to write a readonly database".
+
+Files changed: requirements.txt, .env.example, .env, .gitignore, run.py, app/__init__.py,
+               app/config.py, app/db.py, app/models.py
+Checklist: [x] app starts  [x] users.db created  [x] cpr_synthetic.db unchanged (hash)
+           [x] no routes/auth/templates in this step's scope
+MOVE ON TO NEXT STEP
+
+================================================================================
+STEP 3 – AUTHENTICATION
+================================================================================
+- security.py: scrypt hash/check, password policy (10–128 chars, not only letters or
+  only digits), JWT issue/decode, CSRF, LoginThrottle, login_required and role_required.
+- auth_service.register: role 'user', linked to the persons record for the typed CPR
+  if it is unlinked (A1). Accepts "DDMMYYXXXX" or "DDMMYY-XXXX".
+- /login is the landing page. /register redirects to /login on success. /logout is
+  POST-only, so a link or image on another site cannot log the user out.
+- First admin: on start, if no admin exists, ADMIN_CPR (must exist in persons) becomes
+  admin. If ADMIN_PASSWORD is empty or weak, a random one is printed once to the console.
+
+Files changed: app/security.py, app/services/auth_service.py, app/routes/auth.py,
+               app/templates/login.html, app/templates/register.html, app/templates/base.html
+Checklist: [x] hashing  [x] register/login/logout  [x] Flask session (+JWT inside)
+           [x] login_required / role_required  [x] first admin  [x] no /dashboard yet
+MOVE ON TO NEXT STEP
+
+================================================================================
+STEP 4 – PAGES
+================================================================================
+- users.db tables added: guardian_links, journal_entries, doctor_notices, audit_log.
+- Derived roles: parent = active link as guardian, kid = active link as ward. Shown as
+  badges in the nav bar.
+- Routes: / → /login, /dashboard (own record only), /my-journal (+ doctor notice form),
+  /journal (doctor: exact-CPR search, add/edit entries + prescriptions, notice inbox,
+  mark handled; parent: read-only view of active wards), /guardian, /admin,
+  /pharmacist, /robots.txt.
+- The open patient or ward is kept in the session (PRG pattern), so a CPR never appears
+  in a URL or server access log.
+- Ward access is re-checked on every request, so a revoke takes effect at once.
+- Every UPDATE/DELETE has the owner in its WHERE clause (e.g. entry_id AND person_id).
+- cpr_synthetic.db is only read (person_service has SELECT statements only).
+
+Files changed: app/db.py (schema), app/models.py, app/services/{person,journal,guardian,
+               user,audit}_service.py, app/routes/{main,journal,guardian,admin,pharmacist}.py,
+               app/templates/{dashboard,my_journal,journal,_entry_fields,guardian,admin,
+               pharmacist,error,_macros}.html
+Checklist: [x] 3 models + derived roles  [x] all listed routes  [x] nav bar
+           [x] user sees only own record  [x] cpr db read-only
+MOVE ON TO NEXT STEP
+
+================================================================================
+STEP 5 – GUI
+================================================================================
+- One stylesheet (app/static/style.css), no framework, no CDN, no JS. CSP forbids
+  inline styles and scripts, so all styling is class-based.
+- Sticky top bar with brand, active-page highlight and role badges. Cards, a two-column
+  layout on desktop and one column below 860px. The journal is a timeline with
+  prescription panels. Tables are paginated (25 per page). Statuses use colour badges.
+- Accessibility: skip link, visible focus ring, labels for every input (sr-only where
+  the label is visual-only), aria-current on the active nav item.
+- Usability: quick actions on Dashboard, inline "Edit entry" via <details> (no JS),
+  empty-state texts, friendly flash messages, 112 hint on the notice form.
+- Checked by screenshots of login, dashboard, my-journal, guardian, doctor and admin
+  pages (Playwright, test DB).
+
+Files changed: app/static/style.css, all templates (layout classes)
+Checklist: [x] professional look  [x] responsive  [x] no JS/CDN  [x] easy navigation
+MOVE ON TO NEXT STEP
+
+================================================================================
+TESTING (session 1)
+================================================================================
+The real cpr_synthetic.db was not provided in the session. A throwaway 6-row fixture with
+the exact persons schema was made OUTSIDE the project (scratchpad) only to run tests.
+The project ships no data. An end-to-end script (Flask test client) passed 46/46 checks:
+routing, CSRF, headers, register rules, admin add-doctor/role change, role isolation (403s),
+XSS escaping, encryption at rest, doctor exact-CPR search/add/edit/handle, pharmacist
+read-only, guardian auto/pending/approve/revoke/remove, IDOR on links, JWT revocation on
+role change and logout, login lockout, 404.
+
+================================================================================
+SUGGESTIONS
+================================================================================
+Implemented (no new libraries): audit log, at-rest encryption, CSRF, login throttle,
+token_version revocation, security headers, no-store caching, pagination, notice limit
+(10 open per user), doctor notice inbox, generic anti-enumeration messages.
+
+Not implemented (would need new libraries, infrastructure or a brief change):
+- Strong identity at registration (MitID/NemID). Today anyone who knows an unregistered
+  CPR can claim it. This is the biggest residual risk.
+- Two-factor auth for doctors, pharmacists and admins.
+- Upgrade Flask/Jinja2/Werkzeug: they are pinned on purpose by the brief, and they have
+  known CVEs (e.g. Jinja2 3.1.2 sandbox/xmlattr issues, Werkzeug 2.3.7 debugger and
+  multipart issues).
+- A production WSGI server + TLS (SESSION_COOKIE_SECURE=1). The Werkzeug dev server
+  also sends a Server header that cannot be removed from inside the app.
+- Persistent login throttle (it is in memory now, so it resets on restart and is per process).
+- Patient-doctor assignment, so a doctor can only open their own patients.
+- Pharmacist "dispensed" status for prescriptions.
+- Key rotation (cryptography's MultiFernet is already in the library).

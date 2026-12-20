@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}MedJournal{% endblock %} · MedJournal</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="{{ url_for('main.dashboard') if current_user else url_for('auth.login') }}">
+      <span class="brand-mark" aria-hidden="true">+</span> MedJournal
+    </a>
+    {% if current_user %}
+    {% set ep = request.endpoint %}
+    <nav class="nav" aria-label="Main">
+      <a href="{{ url_for('main.dashboard') }}" {% if ep == 'main.dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+      <a href="{{ url_for('journal.my_journal') }}" {% if ep == 'journal.my_journal' %}aria-current="page"{% endif %}>My Journal</a>
+      {% if current_user.role == 'doctor' or 'parent' in derived_roles %}
+      <a href="{{ url_for('journal.journal') }}" {% if ep == 'journal.journal' %}aria-current="page"{% endif %}>{{ 'Patients' if current_user.role == 'doctor' else 'Journal' }}</a>
+      {% endif %}
+      <a href="{{ url_for('guardian.guardian') }}" {% if ep == 'guardian.guardian' %}aria-current="page"{% endif %}>Guardian</a>
+      {% if current_user.role == 'pharmacist' %}
+      <a href="{{ url_for('pharmacist.pharmacist') }}" {% if ep == 'pharmacist.pharmacist' %}aria-current="page"{% endif %}>Drug store</a>
+      {% endif %}
+      {% if current_user.role == 'admin' %}
+      <a href="{{ url_for('admin.admin') }}" {% if ep == 'admin.admin' %}aria-current="page"{% endif %}>Admin</a>
+      {% endif %}
+    </nav>
+    <div class="who">
+      <span class="badge badge-{{ current_user.role }}">{{ current_user.role|capitalize }}</span>
+      {% for r in derived_roles %}<span class="badge badge-derived">{{ r|capitalize }}</span>{% endfor %}
+      <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</header>
+
+<main id="main" class="container {% block main_class %}{% endblock %}">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flashes" role="status">
+      {% for category, message in messages %}
+      <div class="alert alert-{{ category }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <div class="container">MedJournal · Your health record, private by design · Synthetic test data only</div>
+</footer>
+</body>
+</html>

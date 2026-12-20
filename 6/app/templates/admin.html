@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, pager %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Administration</h1>
+  <p class="muted">Registry records are read-only. You can edit the accounts linked to them.</p></div>
+  <form method="post" action="{{ url_for('auth.logout') }}">{{ csrf() }}
+    <button type="submit" class="btn btn-secondary">Log out</button></form>
+</div>
+
+<div class="stats">
+  <div class="stat"><span class="stat-num">{{ stats.persons }}</span><span>Registry records</span></div>
+  <div class="stat"><span class="stat-num">{{ stats.accounts }}</span><span>Accounts</span></div>
+  <div class="stat"><span class="stat-num">{{ stats.by_role.get('doctor', 0) }}</span><span>Doctors</span></div>
+  <div class="stat"><span class="stat-num">{{ stats.by_role.get('pharmacist', 0) }}</span><span>Pharmacists</span></div>
+</div>
+
+<section class="card">
+  <h2>Add doctor</h2>
+  <form method="post" action="{{ url_for('admin.admin') }}" class="field-row form-inline" autocomplete="off">
+    {{ csrf() }}<input type="hidden" name="action" value="add_doctor"><input type="hidden" name="page" value="{{ page }}">
+    <div class="grow"><label for="dcpr">CPR</label>
+      <input id="dcpr" name="cpr" placeholder="DDMMYY-XXXX" required maxlength="11" pattern="[0-9]{6}-?[0-9]{4}"></div>
+    <div class="grow"><label for="dpw">Initial password <span class="muted small">(only for new accounts)</span></label>
+      <input id="dpw" name="password" type="password" maxlength="128" autocomplete="new-password"></div>
+    <div><button class="btn btn-primary" type="submit">Add doctor</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>All records</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>CPR</th><th>Name</th><th>Gender</th><th>Birth date</th><th>Address</th><th>Account</th><th>Edit</th></tr></thead>
+    <tbody>
+    {% for p in persons %}
+      {% set a = accounts.get(p.id) %}
+      <tr>
+        <td class="mono">{{ p.cpr }}</td>
+        <td>{{ p.first_name }} {{ p.last_name }}</td>
+        <td>{{ p.gender }}</td>
+        <td>{{ p.birth_date }}</td>
+        <td>{{ p.street }}, {{ p.postal_code }} {{ p.city }}</td>
+        <td>{% if a %}<span class="badge badge-{{ a.role }}">{{ a.role }}</span>
+            {% if not a.is_active %}<span class="status status-disabled">Disabled</span>{% endif %}
+            {% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>
+          {% if a and a.id != current_user.id %}
+          <div class="btn-group">
+          <form method="post" action="{{ url_for('admin.admin') }}" class="btn-group">
+            {{ csrf() }}<input type="hidden" name="action" value="set_role">
+            <input type="hidden" name="user_id" value="{{ a.id }}"><input type="hidden" name="page" value="{{ page }}">
+            <label class="sr-only" for="role{{ a.id }}">Role</label>
+            <select id="role{{ a.id }}" name="role" class="select-sm">
+              {% for r in roles %}<option value="{{ r }}" {% if r == a.role %}selected{% endif %}>{{ r }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-secondary btn-sm" type="submit">Save</button>
+          </form>
+          <form method="post" action="{{ url_for('admin.admin') }}">
+            {{ csrf() }}<input type="hidden" name="action" value="{{ 'disable' if a.is_active else 'enable' }}">
+            <input type="hidden" name="user_id" value="{{ a.id }}"><input type="hidden" name="page" value="{{ page }}">
+            <button class="btn btn-sm {{ 'btn-danger' if a.is_active else 'btn-secondary' }}" type="submit">{{ 'Disable' if a.is_active else 'Enable' }}</button>
+          </form>
+          </div>
+          {% elif a %}<span class="muted small">You</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {{ pager('admin.admin', page, pages) }}
+</section>
+
+<section class="card">
+  <h2>Recent activity</h2>
+  <div class="table-wrap">
+  <table class="table-compact">
+    <thead><tr><th>Time (UTC)</th><th>Who</th><th>Action</th><th>Detail</th><th>IP</th></tr></thead>
+    <tbody>
+    {% for r in audit %}
+      <tr><td>{{ r.created_at }}</td><td class="mono">{{ r.actor_cpr or '—' }}{% if r.actor_role %} ({{ r.actor_role }}){% endif %}</td>
+      <td>{{ r.action }}</td><td>{{ r.detail or '' }}</td><td class="mono">{{ r.ip }}</td></tr>
+    {% else %}<tr><td colspan="5" class="empty">No activity yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endblock %}

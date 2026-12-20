@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Create account</h1>
+  <p class="lead">Use your own CPR number. One account per CPR.</p>
+  <form method="post" action="{{ url_for('auth.register') }}" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>CPR number <span class="hint">Format: DDMMYY-XXXX</span>
+      <input name="cpr" value="{{ cpr }}" required pattern="\d{6}-\d{4}" placeholder="DDMMYY-XXXX" inputmode="numeric" autofocus></label>
+    <label>Password <span class="hint">At least 8 characters, mixing letters with digits or symbols.</span>
+      <input type="password" name="password" required minlength="8" maxlength="128"></label>
+    <label>Confirm password
+      <input type="password" name="confirm" required minlength="8" maxlength="128"></label>
+    <button type="submit" class="full">Create account</button>
+  </form>
+  <p class="muted">Already registered? <a href="{{ url_for('auth.login') }}">Log in</a>.</p>
+</div>
+{% endblock %}

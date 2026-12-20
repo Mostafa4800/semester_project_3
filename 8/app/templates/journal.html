@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Journal{% endblock %}
+{% block content %}
+<h1>Patient journal</h1>
+<p class="lead">Find a patient by their exact CPR number, then add or edit notes and prescriptions.</p>
+
+<section class="card">
+  <form method="post" action="{{ url_for('journal.journal') }}" autocomplete="off" class="inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="search">
+    <label>Patient CPR <input name="cpr" required pattern="\d{6}-\d{4}" placeholder="DDMMYY-XXXX" inputmode="numeric" {% if not patient %}autofocus{% endif %}></label>
+    <button type="submit">Find patient</button>
+  </form>
+</section>
+
+{% if patient %}
+<section class="card">
+  <div class="inline">
+    <div class="grow">
+      <h2>{{ patient.first_name }} {{ patient.last_name }}</h2>
+      <p class="muted">CPR {{ patient.cpr }} · born {{ patient.birth_date }} · {{ {'M': 'male', 'F': 'female'}.get(patient.gender, patient.gender) }}</p>
+    </div>
+    <form method="post" action="{{ url_for('journal.journal') }}" class="row-action">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="close">
+      <button type="submit" class="secondary">Close patient</button>
+    </form>
+  </div>
+
+  <h3>New entry</h3>
+  <form method="post" action="{{ url_for('journal.journal') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="add">
+    <div class="inline">
+      <label>Type <select name="kind">{% for k in kinds %}<option value="{{ k }}">{{ k|capitalize }}</option>{% endfor %}</select></label>
+      <label>Title or drug name <input name="title" required maxlength="200"></label>
+    </div>
+    <label>Text or dosage <textarea name="body" rows="3" required maxlength="5000"></textarea></label>
+    <button type="submit">Add entry</button>
+  </form>
+
+  <h3>Entries and prescriptions ({{ entries|length }})</h3>
+  {% for e in entries %}
+  <article class="entry">
+    <header>
+      <span class="badge {{ e.kind }}">{{ e.kind }}</span>
+      <strong>{{ e.title }}</strong>
+      <span class="muted">{{ e.created_at }}{% if e.updated_at %} · edited {{ e.updated_at }}{% endif %}</span>
+    </header>
+    <p>{{ e.body }}</p>
+    <details>
+      <summary>Edit</summary>
+      <form method="post" action="{{ url_for('journal.journal') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="edit">
+        <input type="hidden" name="entry_id" value="{{ e.id }}">
+        <div class="inline">
+          <label>Type <select name="kind">{% for k in kinds %}<option value="{{ k }}" {% if k == e.kind %}selected{% endif %}>{{ k|capitalize }}</option>{% endfor %}</select></label>
+          <label>Title or drug name <input name="title" value="{{ e.title }}" required maxlength="200"></label>
+        </div>
+        <label>Text or dosage <textarea name="body" rows="3" required maxlength="5000">{{ e.body }}</textarea></label>
+        <button type="submit">Save changes</button>
+      </form>
+    </details>
+  </article>
+  {% else %}
+  <p class="empty">No entries for this patient yet.</p>
+  {% endfor %}
+
+  <h3>Notices from this patient</h3>
+  {% if notices %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Sent</th><th>Message</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for n in notices %}
+    <tr><td>{{ n.created_at[:10] }}</td><td class="text">{{ n.message }}</td>
+        <td><span class="badge {{ 'handled' if n.handled_at else 'open' }}">{{ 'handled' if n.handled_at else 'open' }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="empty">No notices from this patient.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Open notices from patients ({{ open_notices|length }})</h2>
+  {% if open_notices %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Sent</th><th>Patient</th><th>Message</th><th></th></tr></thead>
+    <tbody>
+    {% for n, p in open_notices %}
+    <tr>
+      <td>{{ n.created_at[:10] }}</td>
+      <td>{% if p %}{{ p.first_name }} {{ p.last_name }}<br><span class="muted">{{ p.cpr }}</span>{% endif %}</td>
+      <td class="text">{{ n.message }}</td>
+      <td>
+        <form method="post" action="{{ url_for('journal.journal') }}" class="row-action">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="handle_notice">
+          <input type="hidden" name="notice_id" value="{{ n.id }}">
+          <button type="submit" class="secondary">Mark handled</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="empty">No open notices. All caught up.</p>
+  {% endif %}
+</section>
+{% endblock %}

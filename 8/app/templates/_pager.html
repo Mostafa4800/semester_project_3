@@ -1,0 +1,10 @@
+{# expects `pager` and `param` (query arg name) #}
+{% if pager.pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if pager.page > 1 %}<a class="button secondary" href="?{{ param }}={{ pager.page - 1 }}">&larr; Previous</a>{% endif %}
+  <span class="muted">Page {{ pager.page }} of {{ pager.pages }} · {{ pager.total }} total</span>
+  {% if pager.page < pager.pages %}<a class="button secondary" href="?{{ param }}={{ pager.page + 1 }}">Next &rarr;</a>{% endif %}
+</nav>
+{% else %}
+<p class="muted">{{ pager.total }} total</p>
+{% endif %}

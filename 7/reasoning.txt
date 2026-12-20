@@ -1,0 +1,191 @@
+=== Session 1 — Step 0: Project brief (2026-12-11) ===
+Request: Step 0 only. No code. Restate brief (<=8 bullets), list assumptions, propose file tree.
+Observations:
+- Working directory /home/user is empty. cpr_synthetic.db is NOT present yet; it must be supplied
+  by the user before Step 2. It will never be generated, seeded or modified.
+- Container has Python 3.13; the brief pins Python 3.12, so a 3.12 interpreter/venv is assumed for running.
+Decisions:
+- Two databases: cpr_synthetic.db (read-only, SQLite URI mode=ro) for identity data;
+  users.db (read-write) for accounts, roles, guardian links, journal entries, prescriptions, doctor notices.
+- Accounts link to a persons.id (no person data is copied into users.db).
+- Roles: user, doctor, pharmacist, admin. "Guardian" is a derived capability (has >=1 active guardian link),
+  not a separate stored role. Admin creates doctors (and pharmacists, assumption).
+- Routes in routes/*.py (Flask blueprints), business logic in services/*.py, DB access in db.py/models.py.
+- JWT issued at login and stored inside the server-side-signed Flask session; verified on every request.
+- Architecture drawn in architecture.md.
+Files changed: reasoning.txt, architecture.md
+
+=== Session 2 — Step 1: Design (2026-12-11) ===
+Request: Design only, no code. Architecture, file tree, auth flow, security measures mapped to brief.
+Decisions:
+- Registration contradiction (brief: user types CPR; Step 3: "linked to a random unlinked record"):
+  resolved as "linked to the unlinked persons record matching the entered CPR". Linking to a truly
+  random person would show a stranger's record on the Dashboard, breaking "only the user's own record".
+- Guardian abuse risk: any user could type any CPR and read a stranger's journal. Rule (using only
+  existing persons data, no new data): child must be <18 (birth_date) AND share street+postal_code with
+  the guardian -> link active; otherwise (adult) link is pending until that person approves it on their
+  own /guardian page ("see others journal which they allow"). Max 2 active guardians per child.
+- Admin "edit" applies to users.db (accounts, roles, journals, prescriptions); persons is shown read-only
+  because cpr_synthetic.db must never be modified.
+- No StoredSecret model: JWT_SECRET and SECRET_KEY are generated into .env in Step 2.
+- JWT is kept inside the signed Flask session (not a separate cookie), revoked via users.token_version.
+- CSRF implemented manually (session token + hidden field), since no new libraries are allowed.
+- Pinned Jinja2 3.1.2 has known CVEs (xmlattr filter, sandbox escapes): mitigated by never using
+  |xmlattr, never rendering user-supplied templates, and never using the sandbox. Versions kept as briefed.
+Files changed: architecture.md (full design drawn), reasoning.txt
+
+=== Session 3 — Step 2: Foundation (2026-12-11) ===
+Request: requirements.txt, .env.example, config from env, DB code (ro/rw), User model + read-only Person
+mapping, app factory printing sqlite3.sqlite_version, no routes.
+Decisions:
+- Pinned Flask 2.3.3, Jinja2 3.1.2, Werkzeug 2.3.7 (Flask's own dependency, also the crypto lib:
+  werkzeug.security hashing), PyJWT 2.8.0. venv built with /usr/bin/python3.12. SQLite = stdlib 3.45.1.
+- No python-dotenv (extra library): config.py parses .env itself; real env vars win; placeholders rejected.
+- Secrets created for the user in .env (chmod 600, git-ignored): SECRET_KEY, JWT_SECRET, ADMIN_PASSWORD.
+- No StoredSecret model (secrets live in .env, decided in Step 1).
+- Host: Step 2 text says 0.0.0.0, brief says 127.0.0.1 -> HOST env var, default 127.0.0.1 (not exposed
+  on all interfaces). Set HOST=0.0.0.0 in .env to follow Step 2 literally.
+- Startup order: read-only check of cpr_synthetic.db FIRST (fail fast if missing), then create users.db
+  tables. Found during testing: the opposite order left an empty users.db behind when the CPR db was missing.
+Verification (real cpr_synthetic.db not yet supplied): used a schema-only, ZERO-row copy in the scratchpad
+(no data generated). App started, printed SQLite 3.45.1, created users.db with table `users`; a write
+attempt on the CPR db failed ("attempt to write a readonly database"); sha256 identical before/after.
+Files changed: requirements.txt, .env.example, .env, .gitignore, config.py, db.py, models.py, app.py,
+routes/__init__.py, services/__init__.py, reasoning.txt
+
+=== Session 4 — Step 3: Authentication (2026-12-11) ===
+Request: hashing/checking, /register /login /logout + login.html register.html, Flask session,
+login_required + role_required, registration (role user, linked to unlinked record), first admin.
+Decisions:
+- Hashing: werkzeug.security pbkdf2:sha256 600000 iterations (no new library). Dummy hash check when the
+  CPR has no account so response time does not reveal which CPRs are registered.
+- Registration links to the persons record MATCHING the entered CPR, and only if that record is unlinked
+  (Step 1 decision). Unknown CPR and already-linked CPR give the same message (limits enumeration).
+  Password policy: 10-128 chars, not all letters/all digits.
+- Login: generic error; 5 failures -> 15 min lock (failed_logins/locked_until). Success -> session.clear()
+  (anti-fixation), JWT {sub, role, ver, iat, exp=30m, jti} HS256 stored in the signed session.
+- Every request: JWT decoded with algorithms=["HS256"], exp/iat/sub required, user reloaded from DB,
+  ver must equal users.token_version; role taken from DB.
+- Logout is POST-only with CSRF token (GET -> 405), increments token_version (revokes all tokens of that
+  user) and clears the session.
+- CSRF: per-session token, hidden field on every form, checked for all POSTs (hmac.compare_digest).
+- Security headers on every response: CSP (script-src 'none', no CDN possible), X-Frame-Options DENY,
+  nosniff, Referrer-Policy no-referrer, Cache-Control no-store.
+- First admin: created at startup from ADMIN_CPR/ADMIN_PASSWORD only if no admin exists; never overwrites.
+  Linked to a persons record only if that CPR exists and is unlinked.
+- No /dashboard yet: after login the user is sent to /dashboard once it exists (Step 4), else /login.
+- Minimal base.html + static/style.css added (CSP blocks inline styles); nav bar comes in Step 4.
+Verification: Flask test client against a scratchpad COPY of the schema with ONE fictional fixture row
+(010190-1234 "Test Fixture"), deleted after the test; the real cpr_synthetic.db was never involved.
+Results: no CSRF 400, weak pw 400, unknown CPR 400, register 302->/login, duplicate 400, bad pw 401,
+login 302 + JWT in session, GET /logout 405, POST /logout 302->/login + session cleared, lockout after 5,
+admin bootstrap + login OK, CPR db sha256 unchanged.
+Files changed: security.py, services/auth_service.py, routes/auth.py, templates/base.html,
+templates/login.html, templates/register.html, static/style.css, app.py, reasoning.txt
+
+=== Session 5 — Step 4: Pages (2026-12-11) ===
+Request: models GuardianLink, JournalEntry, DoctorNotice (+ derived parent/kid roles); routes / /dashboard
+/my-journal (doctor notice form) /journal /guardian /admin /pharmacist /robots.txt, templates, nav bar.
+Decisions:
+- Extra tables from the Step 1 design (needed by the brief): prescriptions (doctor edits, pharmacist views)
+  and audit_log (suggestion: who searched/edited whose medical data). All in users.db only.
+- Derived roles (never stored): parent/guardian = has >=1 effective link; kid/ward = someone has an
+  effective link to you. Link effective = 'approved', or 'active' while the child is under 18.
+- Guardian add: minor at same street+postal code -> active; anyone else -> pending until they approve;
+  max 2 guardians; same message for every outcome (no CPR/age/address enumeration). Guardian removes the
+  link, or the person removes/declines their guardian. Nobody else can touch a link.
+- /journal: doctor -> exact-CPR search (POST, patient kept in session so CPR never appears in URLs/logs),
+  add/edit journal entries and prescriptions (ended instead of deleted), notices inbox with mark-read;
+  doctors cannot edit their own record. Every edit is scoped by (id AND person_id) -> no IDOR.
+  Guardian -> read-only view of effective children only (?child=<person id>, checked server-side).
+  Anyone else -> 403.
+- Notices go to the shared doctor inbox (no patient-doctor assignment exists in the data).
+- /admin: all persons records read-only (paginated 50/page, CPR filter via POST), accounts editable:
+  create doctor/pharmacist, change role, unlock, reset password; role change/reset bumps token_version so
+  the target's session ends at once; admin cannot change own role. Audit log shown.
+- /pharmacist (Drug store): every prescription with patient name/CPR, read-only, no write path.
+- Nav bar by role; Journal link only for doctors/effective guardians. Logout button in nav on every page
+  and on the dashboard. Error pages for 400/403/404/405/413. Logged-in users hitting /login go to dashboard.
+Verification: test client against a scratchpad schema copy with 6 fictional fixture persons (deleted
+after). 31/31 checks passed: routing, robots, own-record-only dashboard, role 403s, guardian rules,
+approve/remove, stranger cannot remove link, XSS escaped, doctor self-edit blocked, IDOR blocked, notices,
+pharmacist read-only, revoked session after demotion, CPR db sha256 unchanged.
+Files changed: models.py, app.py, routes/auth.py, routes/pages.py, routes/journal.py, routes/guardian.py,
+routes/admin.py, routes/pharmacy.py, services/person_service.py, services/guardian_service.py,
+services/journal_service.py, services/notice_service.py, services/admin_service.py,
+services/audit_service.py, templates/base.html, dashboard.html, my_journal.html, journal.html,
+guardian.html, admin.html, _account_actions.html, pharmacist.html, error.html, static/style.css
+
+=== Session 6 — Step 5: GUI (2026-12-11) ===
+Request: make the website professional and user-friendly to navigate and use.
+Constraints kept: Jinja HTML + CSS only; no JS (CSP script-src 'none'), no framework, no CDN, no new library,
+no new pages/routes. All form field names/actions unchanged, so behaviour and security are identical.
+Decisions:
+- One stylesheet with design tokens (colours, radius, shadow), system font stack (no web fonts/CDN),
+  pure-CSS logo, cards, page headers, badges for roles/statuses, empty states, accessible focus rings,
+  skip link, aria-current on the active nav item, labels on every input.
+- Sticky top bar: brand, role-based menu, signed-in name + role, Log out. Login/Register use a centred
+  card layout. Dashboard: record as a labelled grid + "Go to" tiles for the pages the role can use.
+- My Journal: timeline of entries, prescriptions table with status badges, doctor message form + sent
+  notices (Sent/Read) in a side column.
+- Doctor Journal: CPR search card, patient summary (age derived), timeline, edit forms folded into native
+  <details> (no JS), unread notice counter in a side panel. Guardian view: chips to switch between kids.
+- Admin: section links, paginated records with role badges, "Manage" (details) per account, staff
+  list, add-staff form, audit log. Drug store: filter + read-only table with prescription count.
+- Responsive: two-column layouts collapse under 860px; on phones the menu scrolls horizontally
+  (verified scrollWidth == viewport 390px).
+- Nav: "My Journal" hidden for staff accounts without a person record (it could only show an empty page).
+Verification: screenshots via Playwright of every page (desktop 1280px + mobile 390px) against a scratchpad
+fixture copy; fixed issues found (account area not right-aligned, misaligned Manage toggles, button
+height in inline forms, mobile overflow, unstyled active chip). Regression suite 30/30 PASS on a fresh
+users.db; no <script> tags or external URLs in templates/static. Fixture files deleted.
+Files changed: static/style.css, app.py, templates/base.html, login.html, register.html, error.html,
+dashboard.html, my_journal.html, journal.html, guardian.html, admin.html, _account_actions.html,
+pharmacist.html, reasoning.txt
+
+=== Session 7 — Penetration test (2026-12-11) ===
+Method: black-box + grey-box against a live instance on 127.0.0.1:8002, run on a scratchpad fixture
+copy of the schema with 7 fictional persons. The real cpr_synthetic.db was NOT used. CPR DB sha256 was
+identical before and after the whole test (read-only held). Tooling: requests-based harness (no new deps
+added to the app). Server ran with debug off, as shipped.
+
+HELD UP (no issue found):
+- SQL injection: parameterised queries throughout; OR/UNION/DROP payloads in CPR, search and notices had
+  no effect; users table intact.
+- XSS: Jinja autoescaping; <script> and <img onerror> in notices/subject/journal rendered as inert text.
+- CSRF: every POST requires the session CSRF token; missing/incorrect -> 400 (incl. /logout).
+- Vertical authz: normal user and doctor get 403 on /admin and /pharmacist; non-doctor POST /journal -> 403.
+- IDOR/horizontal: journal edits scoped by (id AND person_id) — editing patient B's entry while patient A
+  is selected failed; guardian ?child= access checked server-side (403 for non-guardians); arbitrary
+  guardian link_id removal/approval blocked (ownership checked).
+- Token revocation: logout and admin password-reset/role-change bump token_version -> old sessions die.
+- Session fixation: login calls session.clear(); cookie rotates; cookie is HttpOnly + SameSite=Lax.
+- Enumeration: login (unknown vs known CPR) identical message + uniform timing (dummy-hash); registration
+  identical message for unknown vs taken CPR.
+- Registration linking: each user linked to the person record matching their own CPR (no random/stranger link).
+- Misc: /static/../ traversal -> 404; oversized body -> 413; GET /logout -> 405; strong CSP (script-src 'none');
+  no privilege escalation via create_staff (restricted to doctor/pharmacist); admin cannot self-demote.
+
+FINDINGS:
+[LOW] Unhandled OverflowError -> HTTP 500. Any integer form field >= 2**63 (entry_id, rx_id, notice_id,
+  user_id, link_id) is bound to SQLite and raises OverflowError (64-bit limit), returning a 500. Auth
+  required; NO stack trace reaches the client (debug off); but a full traceback is logged and the app's
+  error.html is bypassed (no 500 handler). Fix: validate numeric range in routes._int() and admin/guardian
+  id parsing (reject > 2**63-1), and register a 500 handler.
+[LOW/design] Account-lockout DoS. Knowing only a victim CPR, 5 bad logins lock the real account for 15 min;
+  no CAPTCHA/backoff. Availability vs brute-force tradeoff.
+[LOW/design] No global auth rate limiting (password spraying). Lockout is per-account; one guess each across
+  many accounts is unthrottled, and CPRs are date-derived (predictable username space).
+[LOW/design] Address-based auto-guardianship. A minor sharing street+postal_code with the requester is
+  auto-linked 'active' with no consent step; shared addresses (apartments, care homes, shelters) could grant
+  a co-resident unintended access to a minor's journal.
+[LOW/design] Broad PHI access for staff. Any doctor sees every patient's notices (incl. CPR) via the shared
+  inbox and can pull any patient by CPR; change_role can also set role=admin (exceeds brief's "admin adds
+  doctors"). All audit-logged, but least-privilege could be tighter.
+[INFO] No 500 error handler (Flask default page; app security headers still applied via after_request).
+[INFO] Audit log omits failed logins and 403 denials (no brute-force/probing detection).
+[INFO] No HSTS and SESSION_COOKIE_SECURE=false — correct for localhost; set both when served over TLS.
+
+Overall: no critical or high findings. Injection, XSS, CSRF, authz and session handling are solid. One real
+low-severity robustness bug (integer overflow -> 500) plus hardening/design notes. No fixes applied in this
+session (pentest only).

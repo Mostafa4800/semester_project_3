@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% block title %}Guardian{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Guardian</h1>
+  <p class="muted">Add or remove the people you are legal guardian for, and control who can read your own journal.</p></div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>I am guardian for</h2>
+    <form method="post" action="{{ url_for('guardian.guardian') }}" class="search-bar">
+      {{ csrf() }}<input type="hidden" name="action" value="add">
+      <label for="cpr" class="sr-only">CPR of child or person</label>
+      <input id="cpr" name="cpr" placeholder="Their CPR (DDMMYY-XXXX)" required maxlength="11"
+             pattern="[0-9]{6}-?[0-9]{4}" inputmode="numeric" autocomplete="off">
+      <button class="btn btn-primary" type="submit">Add</button>
+    </form>
+    <p class="hint">Children under 18 registered at your address are linked at once. Everyone else must approve your request from their own Guardian page.</p>
+    {% if wards %}
+    <ul class="people">
+      {% for l, p in wards %}
+      <li class="row-between">
+        <span>{% if l.status == 'active' %}{{ p.full_name if p else 'Unknown' }}{% else %}Pending request{% endif %}
+          <span class="status status-{{ l.status }}">{{ l.status|capitalize }}</span></span>
+        <form method="post" action="{{ url_for('guardian.guardian') }}">
+          {{ csrf() }}<input type="hidden" name="action" value="remove">
+          <input type="hidden" name="link_id" value="{{ l.id }}">
+          <button class="btn btn-danger btn-sm" type="submit">{{ 'Remove' if l.status == 'active' else 'Cancel' }}</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty">You are not guardian for anyone.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Guardians who can read my journal</h2>
+    {% if guardians %}
+    <ul class="people">
+      {% for l, p in guardians %}
+      <li class="row-between">
+        <span>{{ p.full_name if p else 'Unknown' }}
+          <span class="status status-{{ l.status }}">{{ 'Wants access' if l.status == 'pending' else 'Active' }}</span></span>
+        <span class="btn-group">
+        {% if l.status == 'pending' %}
+        <form method="post" action="{{ url_for('guardian.guardian') }}">
+          {{ csrf() }}<input type="hidden" name="action" value="approve">
+          <input type="hidden" name="link_id" value="{{ l.id }}">
+          <button class="btn btn-primary btn-sm" type="submit">Allow</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{{ url_for('guardian.guardian') }}">
+          {{ csrf() }}<input type="hidden" name="action" value="revoke">
+          <input type="hidden" name="link_id" value="{{ l.id }}">
+          <button class="btn btn-danger btn-sm" type="submit">{{ 'Decline' if l.status == 'pending' else 'Revoke' }}</button>
+        </form>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="empty">Nobody else can read your journal.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

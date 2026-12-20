@@ -1,0 +1,7 @@
+# EXACT stack per brief — do not upgrade (pinned intentionally for security research)
+Flask==2.3.3
+Jinja2==3.1.2
+# Flask's own WSGI dependency, pinned to the release matching Flask 2.3.3; provides password hashing
+Werkzeug==2.3.7
+# JSON Web Tokens
+PyJWT==2.8.0

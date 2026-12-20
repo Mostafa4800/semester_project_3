@@ -1,0 +1,216 @@
+REASONING LOG — Medical Journal Web App
+=======================================
+
+--- Session 1 | 2026-12-11 | Step 0: Project brief (no code) ---
+
+Environment observed:
+- /home/user was empty: cpr_synthetic.db is NOT present yet. It must be copied in before Step 2 can be verified.
+- Container Python is 3.13.18; the brief requires 3.12, so the app must be run on a 3.12 interpreter (no workaround, no upgrade).
+- SQLite shipped with this Python: 3.53.1 (chosen version: whatever the 3.12 interpreter's sqlite3 module ships; printed at startup).
+
+Decisions:
+- Registration: the entered CPR must match an existing persons row that no account is linked to yet.
+  The Step 3 wording "linked to a random unlinked record" contradicts the Register page (cpr, password, confirm)
+  and would hand a stranger's medical record to whoever registers. Chose CPR match; flagged as open question.
+- Two databases: cpr_synthetic.db opened read-only via URI (file:...?mode=ro); every app table lives in users.db.
+- "Parent"/"kid" are derived from guardian_links rows, not stored as roles.
+- Crypto: werkzeug.security (ships with Flask) for password hashing (scrypt/pbkdf2); PyJWT for tokens;
+  secrets module generates the JWT and Flask secrets. No other libraries.
+- "Journal" page (separate from My Journal) = doctor's CPR search + edit view; guardians reach kids' journals from /guardian.
+- Admin "all records... edit": persons data is read-only by brief rule, so admin edits users.db data (roles, doctor accounts),
+  and views all persons records.
+
+Architecture (planned):
+
+    Browser (Jinja HTML + minimal CSS, no JS framework/CDN)
+        |
+        v  http://127.0.0.1:8002
+    +--------------------------------------------------+
+    | app/__init__.py  create_app()  (prints sqlite ver)|
+    |   config.py  <-- .env                             |
+    +--------------------------------------------------+
+        |
+        v
+    routes/  (Blueprints: thin HTTP layer, decorators)
+      auth  main  journal  guardian  admin  pharmacy
+        |
+        v
+    services/ (business rules, access checks)
+      auth_service  person_service  journal_service
+      guardian_service  admin_service  security (decorators, JWT, CSRF)
+        |                                   |
+        v                                   v
+    db.py: users.db (read-write)      db.py: cpr_synthetic.db (mode=ro)
+      users, guardian_links,            persons (never written)
+      journal_entries, doctor_notices,
+      stored_secrets
+
+MOVE ON TO NEXT STEP
+
+--- Session 2 | 2026-12-11 | Step 1: Design (no code) ---
+
+User input: python-dotenv is allowed in requirements.txt (loads .env into config.py).
+Registration assumption kept: entered CPR must match an unlinked persons row (no reply contradicting it).
+
+Final dependency list (planned for Step 2): Flask==2.3.3, Jinja2==3.1.2, PyJWT, python-dotenv.
+(Werkzeug comes with Flask and provides password hashing; sqlite3/secrets/hmac are stdlib.)
+
+Auth flow:
+  Register: cpr+password+confirm -> CPR format check -> persons row exists (ro) -> not already linked
+            -> password rules -> werkzeug hash -> users row (role=user, person_id) -> redirect /login
+  Login:    cpr+password -> lockout check -> find user -> check_password_hash (constant msg on failure)
+            -> session.clear() -> session[user_id, role] + short-lived JWT (HS256, exp, iat, sub, role)
+            -> redirect /dashboard
+  Request:  login_required: session present AND JWT valid (signature, exp, sub==session user)
+            role_required(...): role from users.db (not from client) in allowed set
+            object checks in services (own record / linked kid / doctor role)
+  Logout:   session.clear() -> redirect /login
+
+Access matrix:
+  page          user  guardian(parent)  doctor  pharmacist  admin
+  /dashboard    own   own               own     own         own
+  /my-journal   own   own               own     own         own
+  /guardian     yes   yes (+kids)       yes     yes         yes
+  /journal      -     -                 search/edit -       -
+  /pharmacist   -     -                 -       read        -
+  /admin        -     -                 -       -           read + edit users.db
+
+Security measures -> brief requirement:
+  read-only URI for cpr_synthetic.db -> "do not modify the data"
+  hashed passwords, JWT secret generated -> "crypto lib", "JWT (create secret)"
+  CSRF token per session + check on POST -> forms (register, login, notice, guardian, admin, journal edit)
+  parameterised SQL only -> all DB access
+  Jinja autoescape on -> every template
+  role_required + service ownership checks -> roles section, "user only sees own record"
+  login lockout (5 fails / 15 min, in users.db) -> login page
+  cookie HttpOnly, SameSite=Lax, session lifetime -> sessions
+  security headers (CSP default-src 'self', X-Frame-Options DENY, nosniff) -> "no CDN"
+  robots.txt disallows all private routes -> robots.txt
+  audit fields (created_by, updated_at) on journal entries -> doctor edits
+  guardian add requires kid's CPR AND kid's birth date match -> add/remove guardian
+
+MOVE ON TO NEXT STEP
+
+--- Session 3 | 2026-12-11 | Step 2: Foundation ---
+
+Created: requirements.txt, .env.example, config.py, run.py, app/__init__.py, app/db.py, app/models.py.
+Decisions:
+- Werkzeug pinned to 2.3.7: Flask 2.3.3's own dependency, pinned so pip doesn't pull Werkzeug 3.x. Not a new library.
+- PyJWT 2.8.0, python-dotenv 1.0.0 (approved by user).
+- SQLite: the version bundled with Python 3.12 (/usr/bin/python3.12 here -> 3.45.1).
+- cpr_synthetic.db opened as file:<abs path>?mode=ro with uri=True; missing file -> startup error (never auto-created).
+- users.db tables: users, stored_secrets. Other models come in Step 4.
+- SECRET_KEY / JWT_SECRET: if empty or "change-me" in .env, a 64-byte token_urlsafe is generated once and kept in stored_secrets.
+Verification (cpr_synthetic.db not delivered yet, so an EMPTY schema-only copy in the scratchpad was used; no rows created):
+- App starts on 127.0.0.1:8002 and prints "SQLite version: 3.45.1".
+- users.db created with users + stored_secrets.
+- sha256 of the cpr db identical before/after; a CREATE TABLE through the ro connection fails ("readonly database").
+
+MOVE ON TO NEXT STEP
+
+--- Session 4 | 2026-12-11 | Step 3: Authentication ---
+
+Created: app/services/{security,auth_service,person_service}.py, app/routes/auth_routes.py,
+         app/templates/{login,register}.html; updated app/__init__.py.
+Decisions:
+- Hashing: werkzeug generate_password_hash(method="scrypt"); dummy hash check for unknown CPRs (timing).
+- Registration: entered CPR must exist in persons and have no account -> role "user" linked to THAT row
+  (not a random one; random linking would give a stranger's record). Same error for unknown/taken CPR.
+- Password rule: 8-128 chars, not only letters or only digits; confirm must match.
+- Login: generic error message; 5 failures -> 15 min lock (users.failed_logins/locked_until).
+- Session: session.clear() on login, permanent with SESSION_MINUTES lifetime, holds user_id + JWT + CSRF token.
+  JWT HS256 {sub, role, iat, exp}; checked every request; role used for access is read from users.db.
+- Decorators: login_required (redirect to /login), role_required(*roles) (403).
+- CSRF: per-session token, hmac.compare_digest, enforced on every POST in before_request.
+- Logout is POST-only (CSRF-protected button), clears session, redirects to /login.
+- First admin: created at startup from ADMIN_CPR/ADMIN_PASSWORD if no admin exists and the CPR exists.
+- Security headers added in after_request (CSP self, frame DENY, nosniff, no-referrer, no-store).
+- No /dashboard yet: after login the user returns to /login, which shows a logout button.
+Verification (scratchpad copy with 2 throwaway test rows, never the real DB):
+  missing CSRF 400, mismatched passwords 400, unknown CPR 400, register 302->/login, duplicate 400,
+  wrong password 401, login ok, logout 302, lockout after 5 failures, admin bootstrapped and can log in,
+  role_required without login -> 302, test cpr db sha256 unchanged.
+
+MOVE ON TO NEXT STEP
+
+--- Session 5 | 2026-12-11 | Step 4: Pages ---
+
+Models (users.db only): GuardianLink(status pending|active), JournalEntry(kind note|prescription, created_by/
+updated_by audit), DoctorNotice(handled_by/handled_at). person_id columns point at persons.id in the other file
+(no cross-file FK possible; joined in Python with Person.by_ids, read-only).
+Derived roles: "parent" = has an active link as guardian; "kid" = is the child in an active link. Shown on dashboard.
+
+Routes -> files:
+  /  -> /login, /dashboard, /my-journal (notice form), /robots.txt     routes/main_routes.py
+  /journal (doctor)                                                   routes/journal_routes.py
+  /guardian (any logged-in user; ?child=<person_id> read-only view)   routes/guardian_routes.py
+  /admin (admin)                                                      routes/admin_routes.py
+  /pharmacist "Drug store" (pharmacist)                               routes/pharmacy_routes.py
+Services: journal_service, guardian_service, admin_service, pagination (50 per page, no library).
+
+Decisions:
+- Dashboard shows ONLY the logged-in user's persons row.
+- /journal: search by exact CPR via POST; the open patient id lives in the session (PRG), so CPRs never
+  appear in URLs or server logs. Edits are only allowed on entries belonging to the open patient.
+- Notices: patient sends from My Journal; doctors see all open notices on /journal and mark them handled.
+- Guardian: add needs CPR + birth date. Under 18 -> active at once; 18+ -> pending until the person accepts.
+  Guardian or child can remove a link (the "remove legal connection" requirement). Kid journal is read-only
+  and only with an active link. Guardians see the kid's journal, not their address record.
+- Admin: views all persons (paged) and all accounts; edits roles in users.db; "add doctor" promotes an
+  existing registered account by CPR; cannot remove own admin role. persons data is never edited.
+- Pharmacist: all persons (paged) + all prescriptions, read-only (GET only).
+- robots.txt: "Disallow: /" (nothing here should be indexed).
+- No CSS yet (Step 5 is GUI).
+
+Architecture now:
+  base.html (nav by role) -> routes/* (blueprints, decorators) -> services/* (rules, ownership checks)
+     -> models.py -> db.py: users.db rw  |  cpr_synthetic.db ro (persons)
+
+Verification (scratchpad copy with 6 throwaway test people; real DB never touched): 31 checks passed covering
+every route and role, 403s for wrong roles, XSS escaped in notices, cross-patient edit blocked, guardian
+add/accept/decline/remove, pending link not viewable, logout; test cpr db sha256 unchanged.
+
+MOVE ON TO NEXT STEP
+
+--- Session 6 | 2026-12-11 | Step 5: GUI ---
+
+Goal: user-friendly navigation and use, still Jinja + one CSS file, no JS, no CDN, no new routes/libraries.
+Changes:
+- app/static/style.css: cards, responsive grid, readable forms (labels above inputs, hints), badges for
+  entry type / link status / notice status, styled flash messages, scrollable tables, mobile layout,
+  visible focus outlines, skip-to-content link.
+- base.html: brand link, nav highlights the current page (aria-current), outline Log out button.
+- Every page got a heading + one-line explanation and friendly empty states.
+- Dashboard: record as a definition list, derived roles as badges, quick-action buttons per role.
+- Journal (doctor): patient card, "Close patient", edit forms folded in native <details> (no JS),
+  open notices with patient names.
+- Guardian: kid journal shown at top with Close; statuses in plain words ("waiting for acceptance",
+  "asks to be your guardian"); Remove/Decline styled as danger buttons.
+- Admin / Drug store: paged tables with Previous/Next, "you" badge on own account.
+- New error.html + handlers for 400/403/404/405 (friendly text, link back) instead of raw error pages.
+- Fix promised in Step 3: logout after the session expired now redirects to /login instead of a 400.
+- Inline style="" attributes removed (CSP style-src 'self' would block them); classes used instead.
+Verification: all 31 Step 4 checks still pass; CSS served; 404/400 pages friendly; expired logout -> /login;
+Playwright screenshots (desktop 1200px + mobile 390px) show no console errors; test cpr db sha256 unchanged.
+
+MOVE ON TO NEXT STEP
+
+--- Session 7 | 2026-12-11 | Vulnerability test + write-up (CISA Secure by Design) ---
+
+Interpreted "SBD standards" as CISA Secure by Design (principles + pledge goals); findings also mapped to
+OWASP ASVS 4.0.3 L2, CWE and CVSS 3.1. Report: SECURITY_ASSESSMENT.md. No app code changed.
+Method: pip-audit (deps), bandit (static), ~60 live checks with Python requests against the running app on a
+synthetic copy of the schema (6 fake people); test CPR db sha256 unchanged. Tools kept in scratchpad, not project.
+Result: 3 High (guardian takeover of minors because CPR contains birth date; registration with CPR only;
+Werkzeug 2.3.7 multipart CPU DoS reachable pre-auth, 40 MB -> 15.5 s), 4 Medium (session replay after logout,
+lockout DoS/no spraying limit, no read audit log, CPR/name oracle in guardian add), 4 Low, 2 Info.
+Held: SQLi, XSS, SSTI, CSRF, IDOR, role escalation, forged cookie, traversal, enumeration (msg + timing).
+All fixes proposed without upgrades or new libraries, per the brief. Not implemented yet (awaiting user go-ahead).
+
+--- Session 8 | 2026-12-11 | Full pentest + new write-up ---
+Consolidated OWASP Top 10 pentest, live app on synthetic DB (6 fake people); source DB read-only, sha256 unchanged.
+28 automated checks: 24 controls held, 4 findings (one "FAIL" was a test bug - pharmacist write re-verified 403).
+Report: PENTEST_REPORT.md. 3 High (P1 guardian takeover of minors; P2 register with CPR only; P3 unauth multipart
+CPU DoS, Werkzeug 2.3.7 CVE-2023-46136), 2 Medium+ (P4 lockout DoS, P5 session-after-logout, P6 no read audit),
+Low (P7 pharmacist address over-exposure, P8 deployment). Held: SQLi/XSS/SSTI (incl. obfuscated), CSRF, IDOR,
+role escalation, cookie forgery, enumeration (msg+timing), traversal. Fixes all within pinned stack. Not applied.

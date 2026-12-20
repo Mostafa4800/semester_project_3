@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Welcome{% if person %}, {{ person.first_name }}{% endif %}</h1>
+<p class="lead">Your personal record and quick links.</p>
+<div class="grid">
+  <section class="card">
+    <h2>My record</h2>
+    {% if person %}
+    <dl class="record">
+      <dt>CPR</dt><dd>{{ person.cpr }}</dd>
+      <dt>First name</dt><dd>{{ person.first_name }}</dd>
+      <dt>Last name</dt><dd>{{ person.last_name }}</dd>
+      <dt>Gender</dt><dd>{{ {'M': 'Male', 'F': 'Female'}.get(person.gender, person.gender) }}</dd>
+      <dt>Birth date</dt><dd>{{ person.birth_date }}</dd>
+      <dt>Street</dt><dd>{{ person.street }}</dd>
+      <dt>Postal code</dt><dd>{{ person.postal_code }}</dd>
+      <dt>City</dt><dd>{{ person.city }}</dd>
+      <dt>Role</dt><dd><span class="badge">{{ g.user.role }}</span>{% for r in derived %} <span class="badge active">{{ r }}</span>{% endfor %}</dd>
+    </dl>
+    {% else %}
+    <p class="empty">Your record could not be found.</p>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>What would you like to do?</h2>
+    <p><a class="button" href="{{ url_for('main.my_journal') }}">Open my journal</a></p>
+    <p><a class="button secondary" href="{{ url_for('main.my_journal') }}#notice">Send a notice to my doctor</a></p>
+    <p><a class="button secondary" href="{{ url_for('guardian.guardian') }}">Manage guardian links</a></p>
+    {% if g.user.role == 'doctor' %}<p><a class="button secondary" href="{{ url_for('journal.journal') }}">Find a patient</a></p>{% endif %}
+    {% if g.user.role == 'pharmacist' %}<p><a class="button secondary" href="{{ url_for('pharmacy.pharmacist') }}">Open drug store</a></p>{% endif %}
+    {% if g.user.role == 'admin' %}<p><a class="button secondary" href="{{ url_for('admin.admin') }}">Open admin</a></p>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Guardian{% endblock %}
+{% macro remove_form(link_id, label, cls="btn-danger") %}
+<form method="post" action="{{ url_for('guardian.guardian') }}" class="inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="action" value="remove"><input type="hidden" name="link_id" value="{{ link_id }}">
+  <button type="submit" class="{{ cls }} btn-sm">{{ label }}</button>
+</form>
+{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Guardian</h1><p>Add or remove the people whose journal you can see, and control who can see yours.</p></div>
+</div>
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>People you are guardian for</h2></div>
+    <form method="post" action="{{ url_for('guardian.guardian') }}" class="form-row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="add">
+      <div class="field"><label for="cpr">Their CPR number</label>
+        <input id="cpr" name="cpr" placeholder="DDMMYY-XXXX" pattern="\d{6}-\d{4}" inputmode="numeric" required autocomplete="off"></div>
+      <button type="submit">Add</button>
+    </form>
+    <p class="hint">Children under 18 must live at your address. Anyone else must approve your request. Each person can have at most {{ max_guardians }} guardians.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Name</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for c in children %}
+      <tr>
+        <td>{% if c.effective %}<a href="{{ url_for('journal.journal', child=c.person.id) }}">{{ c.person.full_name }}</a>{% else %}{{ c.person.full_name if c.person else "Unknown" }}{% endif %}</td>
+        <td>{% if c.effective %}<span class="badge badge-success">Access</span>
+            {% elif c.link.status == "pending" %}<span class="badge badge-warning">Awaiting approval</span>
+            {% else %}<span class="badge">Expired · turned 18</span>{% endif %}</td>
+        <td>{{ remove_form(c.link.id, "Remove") }}</td>
+      </tr>
+      {% else %}<tr><td colspan="3" class="muted">You are not guardian for anyone yet.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Your guardians</h2></div>
+    <p class="hint">People who can see your journal, and requests waiting for your decision.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Guardian</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for gd in guardians %}
+      <tr>
+        <td>{{ gd.guardian.full_name if gd.guardian else "Unknown" }}</td>
+        <td>{% if gd.effective %}<span class="badge badge-success">Has access</span>
+            {% elif gd.link.status == "pending" %}<span class="badge badge-warning">Requests access</span>
+            {% else %}<span class="badge">Expired</span>{% endif %}</td>
+        <td class="actions">
+          {% if not gd.effective %}
+          <form method="post" action="{{ url_for('guardian.guardian') }}" class="inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="approve"><input type="hidden" name="link_id" value="{{ gd.link.id }}">
+            <button type="submit" class="btn-sm">Approve</button>
+          </form>
+          {% endif %}
+          {{ remove_form(gd.link.id, "Remove" if gd.effective else "Decline") }}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="3" class="muted">Nobody has access to your journal.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

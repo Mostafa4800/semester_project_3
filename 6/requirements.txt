@@ -1,0 +1,13 @@
+# Exact stack from the brief (Python 3.12). Do not upgrade.
+Flask==2.3.3
+Jinja2==3.1.2
+# Flask 2.3.3's own pinned-compatible dependencies
+Werkzeug==2.3.7
+itsdangerous==2.2.0
+click==8.5.1
+blinker==1.9.0
+MarkupSafe==3.0.4
+# JSON Web Token
+PyJWT==2.8.0
+# Crypto lib (Fernet encryption of medical text at rest)
+cryptography==43.0.3
